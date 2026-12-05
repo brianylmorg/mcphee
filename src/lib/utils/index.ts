@@ -64,6 +64,11 @@ export function formatTime(timestamp: number): string {
   return `${part("hour")}:${part("minute")} hrs`;
 }
 
+/** "14:20" in Singapore time, without the "hrs" suffix, for compact ranges. */
+export function formatClock(timestamp: number): string {
+  return formatTime(timestamp).replace(/ hrs$/, "");
+}
+
 export function formatDate(timestamp: number): string {
   return sgtDateFormatter.format(new Date(timestamp));
 }

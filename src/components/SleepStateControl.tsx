@@ -7,6 +7,7 @@ import { StorybookDay, StorybookNight } from "@/components/StorybookArt";
 import { napHint } from "@/lib/sleep-windows";
 import type { NapHint } from "@/lib/sleep-windows";
 import { formatElapsedDuration } from "@/lib/elapsed-time";
+import { formatClock } from "@/lib/utils";
 
 type SleepState = "awake" | "sleeping";
 
@@ -112,6 +113,13 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
   const untimed = since == null && elapsedLabel == null;
   const hint = napHintInput ? napHint({ ...napHintInput, now }) : null;
   const hintText = state === "awake" && hint ? (({ text, detail }) => text + ". " + detail)(hintCopy(hint)) : null;
+  // Expected nap or bedtime window as clock times, shown only for his own (or sick-day)
+  // zones, like the nap push. The age guide stays a screen-reader hint.
+  const awakeSince = napHintInput?.current?.awakeSince;
+  const zoneClock = state === "awake" && hint && hint.source !== "age" && awakeSince != null
+    ? (([from, to]) => `${hint.leadsTo === "bedtime" ? "Bed" : "Nap"} ${from === to ? `~${from}` : `${from}–${to}`}`)(
+      [formatClock(awakeSince + hint.fromMs), formatClock(awakeSince + hint.toMs)])
+    : null;
 
   return (
     <div
@@ -144,6 +152,7 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
                   >
                     {elapsed}
                   </p>
+                  {zoneClock ? <p className="sleep-zone-clock -mt-0.5 whitespace-nowrap text-[11px] font-medium leading-3 tabular-nums opacity-75">{zoneClock}</p> : null}
                 </div>
               </div>
             ) : null}

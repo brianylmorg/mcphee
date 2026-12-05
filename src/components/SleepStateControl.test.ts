@@ -87,3 +87,15 @@ test("the awake timer glows in his nap zone, with words only for screen readers"
   const sleeping = render("sleeping", 62);
   assert.doesNotMatch(sleeping, /data-nap-status|Nap time/);
 });
+
+test("awake shows his expected nap window as clock times; asleep and age guide do not", () => {
+  const awakeSince = Date.UTC(2026, 11, 5, 2, 0); // 10:00 SGT; his zone is about 1h01–1h03
+  const render = (state: "awake" | "sleeping", input = napHintInput) => renderToStaticMarkup(createElement(SleepStateControl, {
+    state, disabled: false, onSelect: () => undefined,
+    napHintInput: { ...input, current: { index: 1, awakeSince } },
+  }));
+  assert.match(render("awake"), /class="sleep-zone-clock[^"]*">Nap 11:0\d–11:0\d</);
+  assert.doesNotMatch(render("sleeping"), /sleep-zone-clock/);
+  const ageOnly = { ...napHintInput, normal: calculateNapZones([]), ageGuide: { fromMs: 60 * 60_000, toMs: 90 * 60_000 } };
+  assert.doesNotMatch(render("awake", ageOnly), /sleep-zone-clock/);
+});

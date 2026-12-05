@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatDate, formatTime } from "@/lib/utils";
+import { formatClock, formatDate, formatTime } from "@/lib/utils";
 import { formatElapsedSince } from "@/lib/elapsed-time";
 import { sgtDateKey } from "@/lib/milk-volumes";
-import { milkHint } from "@/lib/milk-hint";
+import { milkHint, nextFeedWindow } from "@/lib/milk-hint";
 import LatestEntriesDisclosure from "./LatestEntriesDisclosure";
 
 export interface RecentBottleFeedItem {
@@ -46,6 +46,7 @@ export default function RecentBottleFeeds({ feeds, asleep = false }: { feeds: Re
   const latestFeeds = feeds.slice(0, LATEST_FEED_COUNT);
   const newest = latestFeeds[0];
   const hint = milkHint(newest?.startedAt, now, asleep);
+  const nextFeed = nextFeedWindow(newest?.startedAt, now);
 
   const feedWhen = (feed: RecentBottleFeedItem) =>
     sgtDateKey(feed.startedAt) === todayDateKey
@@ -91,7 +92,14 @@ export default function RecentBottleFeeds({ feeds, asleep = false }: { feeds: Re
             </div>
           }
         />
-      ) : (
+      ) : null}
+      {newest && nextFeed ? (
+        // The same 2h45–3h30 window the milk-time push uses.
+        <p className="latest-feeds-next mt-0.5 text-xs tabular-nums text-muted">
+          Next feed <span className="text-warm-brown">{formatClock(nextFeed.fromAt)}–{formatClock(nextFeed.toAt)}</span>
+        </p>
+      ) : null}
+      {newest ? null : (
         <div className="latest-feeds-empty">
           <p className="latest-entries-title latest-feeds-title text-muted">Latest feeds</p>
           <p className="mt-1 text-xs text-muted">No bottle feeds logged yet.</p>
