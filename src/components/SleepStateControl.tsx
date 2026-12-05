@@ -181,7 +181,7 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
                   >
                     {elapsed}
                   </p>
-                  {underTimer ? <p className={"sleep-zone-clock -mt-0.5 whitespace-nowrap text-[11px] font-medium leading-3 tabular-nums " + (state === "sleeping" ? "opacity-90" : "opacity-75")}>{targetCopy ? <><span aria-hidden="true">{targetCopy.text}</span><span className="sr-only">{targetCopy.spoken}</span></> : underTimer}</p> : null}
+                  {underTimer ? <p className={"sleep-zone-clock -mt-0.5 pl-0.5 whitespace-nowrap text-[11px] font-medium leading-3 tabular-nums " + (state === "sleeping" ? "opacity-90" : "opacity-75")}>{targetCopy ? <><span aria-hidden="true">{targetCopy.text}</span><span className="sr-only">{targetCopy.spoken}</span></> : underTimer}</p> : null}
                 </div>
               </div>
             ) : null}
