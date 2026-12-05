@@ -287,7 +287,7 @@ test("daytime nap cap by age, and when today's total nears or passes it", () => 
   const monthsOld = (m: number) => now - m * 30.4375 * 24 * 60 * minute;
   assert.equal(ageMaxDaytimeSleepMs(monthsOld(2), now), null);
   assert.equal(ageMaxDaytimeSleepMs(monthsOld(5), now), 4 * 60 * minute);
-  assert.equal(ageMaxDaytimeSleepMs(monthsOld(7), now), 3.5 * 60 * minute);
+  assert.equal(ageMaxDaytimeSleepMs(monthsOld(7), now), 3 * 60 * minute);
   assert.equal(ageMaxDaytimeSleepMs(monthsOld(12), now), 3 * 60 * minute);
   assert.equal(ageMaxDaytimeSleepMs(monthsOld(24), now), 2.5 * 60 * minute);
   assert.equal(ageMaxDaytimeSleepMs(null, now), null);

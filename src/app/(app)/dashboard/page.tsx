@@ -14,7 +14,7 @@ import { clampNearFutureToNow, minuteOptionsIncluding } from "@/lib/activity-tim
 import { MilkAsOfHistoryChart, MilkHistoryChart } from "@/components/MilkHistoryChart";
 import { SleepWindowsChart } from "@/components/SleepWindowsChart";
 import { NapZonesSummary } from "@/components/NapZonesSummary";
-import { ageMaxDaytimeSleepMs, ageWakeWindowGuide, calculateNapLengthZones, calculateNapZones, calculateSleepWindowHistory, currentWakeWindow } from "@/lib/sleep-windows";
+import { ageDaytimeSleepGuide, ageMaxDaytimeSleepMs, ageWakeWindowGuide, calculateNapLengthZones, calculateNapZones, calculateSleepWindowHistory, currentWakeWindow } from "@/lib/sleep-windows";
 import { SleepStateControl } from "@/components/SleepStateControl";
 import { SleepBlipControl } from "@/components/SleepBlipControl";
 import { NightPlanSummary } from "@/components/NightPlanSummary";
@@ -34,6 +34,7 @@ import ChildcareStatusTrigger from "@/components/ChildcareStatusTrigger";
 import ChildcareModePanel from "@/components/ChildcareModePanel";
 import ChildcareHandoverCard from "@/components/ChildcareHandoverCard";
 import { childcareHandover } from "@/lib/childcare-handover";
+import { napTarget, usualNapCount } from "@/lib/nap-target";
 import MedicationDoseEditModal from "@/components/MedicationDoseEditModal";
 import MedicationPrescriptionModal from "@/components/MedicationPrescriptionModal";
 import SickMilkProgress from "@/components/SickMilkProgress";
@@ -315,6 +316,24 @@ export default function DashboardPage() {
   const normalNapLengthZones = useMemo(() => calculateNapLengthZones(sleepWindowDays, { includeDate: (date) => !sleepSickDates.has(date) }), [sleepWindowDays, sleepSickDates]);
   const sickNapLengthZones = useMemo(() => calculateNapLengthZones(sleepWindowDays, { lookbackDays: 90, includeDate: (date) => sleepSickDates.has(date) }), [sleepWindowDays, sleepSickDates]);
   const isSickNow = Boolean(sickMode?.schemaReady && sickMode.activeEpisode);
+  // Target length for the nap he is in now, so the day ends inside the age
+  // guide's daytime total. Not while sick (sick naps follow their own rules)
+  // or at childcare (those naps are only imported at check-out).
+  const sleepingSince = sleepState.state === "sleeping" ? sleepState.since : null;
+  const atChildcareNow = Boolean(childcareMode.activeSession);
+  const birthDate = baby?.birth_date;
+  const currentNapTarget = useMemo(() => {
+    if (sleepingSince == null || isSickNow || atChildcareNow) return null;
+    const today = sleepWindowDays.find((day) => day.date === todayDateKey);
+    return napTarget({
+      sessions: sleepActivities,
+      sleepStartedAt: sleepingSince,
+      guide: ageDaytimeSleepGuide(birthDate, sleepingSince),
+      napIndex: (today?.napCount ?? 0) + 1,
+      usualCount: usualNapCount(sleepWindowDays, todayDateKey, (date) => sleepSickDates.has(date)),
+      napLengths: normalNapLengthZones,
+    });
+  }, [sleepingSince, isSickNow, atChildcareNow, sleepWindowDays, todayDateKey, sleepActivities, birthDate, sleepSickDates, normalNapLengthZones]);
   const nightPlanNow = Date.now();
   const nightPlan = useMemo(() => computeNightPlan({
     sleeps: sleepActivities, feeds: nightFeeds, weights: recentWeights, isSick: isSickNow, now: nightPlanNow,
@@ -1991,6 +2010,7 @@ export default function DashboardPage() {
             since={sleepState.since}
             disabled={isChangingSleepState}
             onSelect={handleSleepTransition}
+            napTarget={currentNapTarget}
             napHintInput={sleepState.state === "awake" ? {
               current: (() => {
                 const current = currentWakeWindow(sleepActivities, Date.now());

@@ -6,6 +6,7 @@ import { Moon, Sun } from "lucide-react";
 import { StorybookDay, StorybookNight } from "@/components/StorybookArt";
 import { napHint } from "@/lib/sleep-windows";
 import type { NapHint } from "@/lib/sleep-windows";
+import type { NapTarget } from "@/lib/nap-target";
 import { formatElapsedDuration } from "@/lib/elapsed-time";
 import { formatClock } from "@/lib/utils";
 
@@ -20,6 +21,8 @@ type SleepStateControlProps = {
   onSelect: (state: SleepState) => void;
   /** Inputs for the live nap-zone hint while awake; the control supplies "now" each tick. */
   napHintInput?: Omit<Parameters<typeof napHint>[0], "now"> | null;
+  /** While asleep in a daytime nap: how long to aim for so the day ends inside the age guide. */
+  napTarget?: NapTarget | null;
 };
 
 const SCENES = {
@@ -47,6 +50,30 @@ function formatElapsed(ms: number): string {
 function countdown(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+/** Compact length: "35m", "1h15". */
+function shortDuration(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The nap target under the sleeping timer, kept short so it stays left of the
+ * sleeping kid in the art ("Aim 1h05–2h00 · by 13:18"), plus a full sentence
+ * for screen readers.
+ */
+export function napTargetCopy(target: NapTarget, since: number): { text: string; spoken: string } {
+  if (target.kind === "done") return { text: "Nap max reached", spoken: "Today's naps have reached the daytime maximum for his age." };
+  const wakeBy = formatClock(since + target.toMs);
+  if (target.fromMs <= 0) {
+    return { text: `Up to ${shortDuration(target.toMs)} · by ${wakeBy}`, spoken: `Today's minimum is met. Nap up to ${shortDuration(target.toMs)}, waking by ${wakeBy}.` };
+  }
+  const length = target.fromMs === target.toMs ? shortDuration(target.toMs) : `${shortDuration(target.fromMs)}–${shortDuration(target.toMs)}`;
+  if (target.behind) {
+    return { text: `Aim ${length} · short day`, spoken: `Aim for ${length}, waking by ${wakeBy}. Today will likely end under ${shortDuration(target.minMs)} of naps.` };
+  }
+  return { text: `Aim ${length} · by ${wakeBy}`, spoken: `Aim for a ${length} nap, waking between ${formatClock(since + target.fromMs)} and ${wakeBy}, to end the day inside his age guide.` };
 }
 
 function hintCopy(hint: NapHint): { text: string; detail: string } {
@@ -80,7 +107,7 @@ function rolesFor(current: SleepState, otherRole: Role, currentRole: Role = "cur
  * the chosen scene takes the stage and the scene just left comes back round
  * from the right as the new peek, so the carousel always moves leftwards.
  */
-export function SleepStateControl({ state, since = null, elapsedLabel, disabled, compact = false, onSelect, napHintInput = null }: SleepStateControlProps) {
+export function SleepStateControl({ state, since = null, elapsedLabel, disabled, compact = false, onSelect, napHintInput = null, napTarget = null }: SleepStateControlProps) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -120,6 +147,8 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
     ? (([from, to]) => `${hint.leadsTo === "bedtime" ? "Bed" : "Nap"} ${from === to ? `~${from}` : `${from}–${to}`}`)(
       [formatClock(awakeSince + hint.fromMs), formatClock(awakeSince + hint.toMs)])
     : null;
+  const targetCopy = state === "sleeping" && napTarget && since != null ? napTargetCopy(napTarget, since) : null;
+  const underTimer = zoneClock ?? targetCopy?.text ?? null;
 
   return (
     <div
@@ -152,7 +181,7 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
                   >
                     {elapsed}
                   </p>
-                  {zoneClock ? <p className="sleep-zone-clock -mt-0.5 whitespace-nowrap text-[11px] font-medium leading-3 tabular-nums opacity-75">{zoneClock}</p> : null}
+                  {underTimer ? <p className={"sleep-zone-clock -mt-0.5 whitespace-nowrap text-[11px] font-medium leading-3 tabular-nums " + (state === "sleeping" ? "opacity-90" : "opacity-75")}>{targetCopy ? <><span aria-hidden="true">{targetCopy.text}</span><span className="sr-only">{targetCopy.spoken}</span></> : underTimer}</p> : null}
                 </div>
               </div>
             ) : null}

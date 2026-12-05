@@ -366,22 +366,29 @@ const AGE_GUIDE: { untilMonths: number; fromMs: number; toMs: number }[] = [
 ];
 
 /**
- * Commonly quoted upper end of total daytime sleep by age (parenting and
- * sleep-consultant charts; they differ by up to an hour). No cap under 3
- * months, when newborns nap a lot.
+ * Commonly quoted total daytime sleep by age, with the usual number of naps
+ * (parenting and sleep-consultant charts; they differ by up to an hour). B set
+ * 2–3 h for 6–18 months on 5 Dec 2026. No guide under 3 months, when newborns
+ * nap a lot. The maximum also drives the "Naps today" glow.
  */
-const DAYTIME_SLEEP_MAX: { fromMonths: number; untilMonths: number; maxMs: number }[] = [
-  { fromMonths: 3, untilMonths: 6, maxMs: 4 * HOUR_MS },
-  { fromMonths: 6, untilMonths: 9, maxMs: 3.5 * HOUR_MS },
-  { fromMonths: 9, untilMonths: 18, maxMs: 3 * HOUR_MS },
-  { fromMonths: 18, untilMonths: 36, maxMs: 2.5 * HOUR_MS },
+const DAYTIME_SLEEP_GUIDE: { fromMonths: number; untilMonths: number; minMs: number; maxMs: number; napCount: number }[] = [
+  { fromMonths: 3, untilMonths: 6, minMs: 3 * HOUR_MS, maxMs: 4 * HOUR_MS, napCount: 3 },
+  { fromMonths: 6, untilMonths: 9, minMs: 2 * HOUR_MS, maxMs: 3 * HOUR_MS, napCount: 3 },
+  { fromMonths: 9, untilMonths: 18, minMs: 2 * HOUR_MS, maxMs: 3 * HOUR_MS, napCount: 2 },
+  { fromMonths: 18, untilMonths: 36, minMs: 1.5 * HOUR_MS, maxMs: 2.5 * HOUR_MS, napCount: 1 },
 ];
+
+/** The age guide for total daytime sleep, or null (no birth date, under 3 months or over 3 years). */
+export function ageDaytimeSleepGuide(birthDate: number | null | undefined, now: number): { minMs: number; maxMs: number; napCount: number } | null {
+  if (birthDate == null || !Number.isFinite(birthDate) || birthDate > now) return null;
+  const months = (now - birthDate) / (DAY_MS * 30.4375);
+  const band = DAYTIME_SLEEP_GUIDE.find((entry) => months >= entry.fromMonths && months < entry.untilMonths);
+  return band ? { minMs: band.minMs, maxMs: band.maxMs, napCount: band.napCount } : null;
+}
 
 /** The usual maximum total daytime nap time for a baby born at `birthDate`, or null (no birth date, under 3 months or over 3 years). */
 export function ageMaxDaytimeSleepMs(birthDate: number | null | undefined, now: number): number | null {
-  if (birthDate == null || !Number.isFinite(birthDate) || birthDate > now) return null;
-  const months = (now - birthDate) / (DAY_MS * 30.4375);
-  return DAYTIME_SLEEP_MAX.find((band) => months >= band.fromMonths && months < band.untilMonths)?.maxMs ?? null;
+  return ageDaytimeSleepGuide(birthDate, now)?.maxMs ?? null;
 }
 
 /** Within this of the daytime maximum, the nap total starts to glow. */
