@@ -21,12 +21,12 @@ Use a throwaway file: database for local reproduction. Never point local runs at
 
 ### Solids day view and food list {#solids-view}
 - **B calls it:** solids tab, food list, foods tried, allergens, 100 foods
-- **Reach it:** /dashboard → milk card “Solids” tab (day chevrons move the same day as milk) → “Open food list” → “Foods” / “Allergens”. Tap a meal row to edit it.
+- **Reach it:** /dashboard → milk card “Solids” tab (day chevrons move the same day as milk) → tap “N foods tried” → “Tried” / “Not yet” / “Allergens”. Tap a meal row to edit it. In the log form, texture, amount, reaction, dish and note sit under “More details”.
 - **Fixture:** fresh-day + log a solids meal
 - **API / tables:** /api/solids GET (on demand); activities, babies.
 - **Code:** `src/components/SolidsDayPanel.tsx`, `src/components/SolidsFoodsSheet.tsx`, `src/app/(app)/dashboard/page.tsx`
 - **Tests:** `src/components/SolidsDayPanel.test.ts`, `src/components/SolidsFoodsSheet.test.ts`, `e2e/dashboard.spec.ts` (fresh-day).
-- **Traps:** solids history is fetched on demand from `/api/solids`; it must stay out of dashboard polling. The milk card remembers its selected tab in `mcphee:glance-tab`.
+- **Traps:** solids history is fetched on demand from `/api/solids`; it must stay out of dashboard polling. The milk card remembers its selected tab in `mcphee:glance-tab`. Design is a Distill pass (2026-12-12): foods tried is the headline, one nudge line at most (allergen keep-in before iron), no list icon; keep it to that detail budget.
 
 ### Bottle feeds and leftovers {#bottle-feeds}
 - **B calls it:** bottlefeed, bottle, formula, breast milk, leftover, wastage, 150-40

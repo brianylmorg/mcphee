@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId, useMemo, type CSSProperties } from "react";
 import Link from "next/link";
 import { useHousehold } from "@/lib/context/household-context";
-import { Baby as BabyIcon, BarChart3, Bell, ChartScatter, BellOff, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Heart, Info, LineChart, ListFilter, LogOut, Milk, Moon, NotebookPen, Pencil, Volume2, Pill, Plus, RotateCw, Scale, Snowflake, Thermometer, Trash2, TriangleAlert, Utensils, X, ListChecks } from "lucide-react";
+import { Baby as BabyIcon, BarChart3, Bell, ChartScatter, BellOff, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Heart, Info, LineChart, ListFilter, LogOut, Milk, Moon, NotebookPen, Pencil, Volume2, Pill, Plus, RotateCw, Scale, Snowflake, Thermometer, Trash2, TriangleAlert, Utensils, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { formatAge, timeSince, median, formatTime, formatDate, formatWeight } from "@/lib/utils";
@@ -2129,7 +2129,7 @@ export default function DashboardPage() {
                   role="tab"
                   aria-selected={glanceTab === "milk"}
                   onClick={() => selectGlanceTab("milk")}
-                  className={glanceTab === "milk" ? "glance-card-title text-accent-strong" : "text-sm text-muted"}
+                  className={`glance-card-title hit-44 ${glanceTab === "milk" ? "text-accent-strong" : "font-normal text-muted"}`}
                 >
                   Milk
                 </button>
@@ -2138,7 +2138,7 @@ export default function DashboardPage() {
                   role="tab"
                   aria-selected={glanceTab === "solids"}
                   onClick={() => selectGlanceTab("solids")}
-                  className={glanceTab === "solids" ? "glance-card-title text-accent-strong" : "text-sm text-muted"}
+                  className={`glance-card-title hit-44 ${glanceTab === "solids" ? "text-accent-strong" : "font-normal text-muted"}`}
                 >
                   Solids
                 </button>
@@ -2167,17 +2167,7 @@ export default function DashboardPage() {
                 className="flex h-8 w-8 items-center justify-center rounded-full text-accent-strong transition-colors hover:bg-surface-muted"
               >
                 <BarChart3 aria-hidden="true" className="h-5 w-5" />
-              </button> : (
-                <button
-                  type="button"
-                  aria-label="Open food list"
-                  title="Foods"
-                  onClick={() => setShowFoodsSheet(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-accent-strong transition-colors hover:bg-surface-muted"
-                >
-                  <ListChecks aria-hidden="true" className="h-5 w-5" />
-                </button>
-              )}
+              </button> : null}
               <button
                 type="button"
                 onClick={() => selectMilkDate(shiftMilkDate(activeMilkDate, -1))}

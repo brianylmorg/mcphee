@@ -55,11 +55,11 @@ test("caretaker OCR still stages every section and recognises poo diapers", asyn
   for (const row of diapers) expect(row.issues.map(i => i.code)).not.toContain("UNSUPPORTED_LAYOUT");
 
   // The review screen shows poo as selected, so saving cannot drop it. Rows that need no fix
-  // (every row once its time has passed today) start collapsed, so open the poo row first.
-  const pooRow = page.getByRole("button", { name: /^13:15\s*Poo/ });
-  if (await pooRow.count()) await pooRow.first().click();
-  const poopSelect = page.getByLabel("Poop").filter({ visible: true }).first();
-  await expect(poopSelect).toBeVisible();
-  await expect(poopSelect).not.toHaveValue("no");
+  // start collapsed (every row, once its time has passed today), so open the poo row if needed.
+  const poopValues = () => page.getByLabel("Poop").evaluateAll(
+    (selects) => selects.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el as HTMLSelectElement).value),
+  );
+  if (!(await poopValues()).includes("yes")) await page.getByRole("button", { name: /^13:15\s*Poo/ }).first().click();
+  await expect.poll(poopValues).toContain("yes");
   await page.screenshot({ path: ".verify/shots/caretaker-ocr-review.png", fullPage: true });
 });

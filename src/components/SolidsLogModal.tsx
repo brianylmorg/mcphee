@@ -158,6 +158,13 @@ export default function SolidsLogModal({
     initialState(parseDetails(activity?.details), activity?.started_at ?? Date.now()),
   );
   const [foodInput, setFoodInput] = useState("");
+  // Time is usually "now": show it as one line and open the picker only on request.
+  const [editingTime, setEditingTime] = useState(false);
+  // Optional details start open when an edited entry already uses them.
+  const [moreOpen] = useState(() => {
+    const details = parseDetails(activity?.details);
+    return Boolean(details.dish || details.texture || details.amount || details.reactions?.length || details.notes);
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -302,20 +309,34 @@ export default function SolidsLogModal({
       </div>
 
       <form onSubmit={save} className="space-y-4 p-4">
-        <label className="block text-sm font-medium">
-          Time (Singapore)
-          <input
-            type="datetime-local"
-            step="60"
-            value={time}
-            onChange={(event) => setTime(event.target.value)}
-            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-3"
-          />
-        </label>
-        {timeInvalid && (
-          <p role="alert" className="text-xs text-danger">
-            Choose a valid time no more than 2 minutes in the future.
-          </p>
+        {editingTime || timeInvalid ? (
+          <>
+            <label className="block text-sm font-medium">
+              Time (Singapore)
+              <input
+                type="datetime-local"
+                step="60"
+                value={time}
+                onChange={(event) => setTime(event.target.value)}
+                className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-3"
+              />
+            </label>
+            {timeInvalid && (
+              <p role="alert" className="text-xs text-danger">
+                Choose a valid time no more than 2 minutes in the future.
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="flex min-h-11 items-center justify-between text-sm">
+            <span className="text-muted">
+              {activity ? "Time" : "Now"} <span className="tabular-nums text-warm-brown">{time.slice(11, 16)}</span>
+              {activity && <span className="text-muted"> · {time.slice(8, 10)}/{time.slice(5, 7)}</span>}
+            </span>
+            <button type="button" onClick={() => setEditingTime(true)} className="hit-44 min-h-11 px-2 font-medium text-accent-strong">
+              Change time
+            </button>
+          </div>
         )}
 
         {choiceGroup("Meal", "meal", SOLIDS_MEALS, SOLIDS_MEAL_LABELS)}
@@ -378,67 +399,78 @@ export default function SolidsLogModal({
           )}
         </section>
 
-        <label className="block text-sm font-medium">
-          Dish (optional)
-          <input
-            value={state.dish}
-            onChange={(event) => update("dish", event.target.value)}
-            onBlur={addDishFoods}
-            placeholder="e.g. broccoli and pork porridge"
-            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-          />
-        </label>
-
-        {choiceGroup("Texture", "texture", SOLIDS_TEXTURES, SOLIDS_TEXTURE_LABELS)}
-        {tip && <p className="-mt-2 text-xs text-muted">{tip}</p>}
-        {choiceGroup("How much", "amount", SOLIDS_AMOUNTS, SOLIDS_AMOUNT_LABELS)}
         {choiceGroup("How it went", "response", SOLIDS_RESPONSES, SOLIDS_RESPONSE_LABELS)}
 
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Reaction</legend>
-          <div className="flex flex-wrap gap-2">
-            {SOLIDS_REACTIONS.map((reaction) => (
-              <button
-                key={reaction}
-                type="button"
-                aria-pressed={state.reactions.includes(reaction)}
-                onClick={() => toggleReaction(reaction)}
-                className={`${TOGGLE_CLASS} ${state.reactions.includes(reaction) ? SELECTED_CLASS : "bg-surface"}`}
-              >
-                {SOLIDS_REACTION_LABELS[reaction]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        {state.reactions.includes("swelling") && (
-          <p role="alert" className="text-sm font-medium text-danger">
-            Swelling of the lips, face or tongue, or trouble breathing: call 995 now.
-          </p>
-        )}
+        <details open={moreOpen} className="group">
+          <summary className="hit-44 flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-accent-strong">
+            More details
+            <span className="ml-1 text-muted">dish, texture, amount, reaction, note</span>
+          </summary>
+          <div className="mt-2 space-y-4">
+            <label className="block text-sm font-medium">
+              Dish (optional)
+              <input
+                value={state.dish}
+                onChange={(event) => update("dish", event.target.value)}
+                onBlur={addDishFoods}
+                placeholder="e.g. broccoli and pork porridge"
+                className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+              />
+            </label>
 
-        <label className="block text-sm font-medium">
-          Note
-          <textarea
-            maxLength={500}
-            value={state.notes}
-            onChange={(event) => update("notes", event.target.value)}
-            className="mt-2 min-h-20 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-          />
-        </label>
+            {choiceGroup("Texture", "texture", SOLIDS_TEXTURES, SOLIDS_TEXTURE_LABELS)}
+            {tip && <p className="-mt-2 text-xs text-muted">{tip}</p>}
+            {choiceGroup("How much", "amount", SOLIDS_AMOUNTS, SOLIDS_AMOUNT_LABELS)}
+
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Reaction</legend>
+              <div className="flex flex-wrap gap-2">
+                {SOLIDS_REACTIONS.map((reaction) => (
+                  <button
+                    key={reaction}
+                    type="button"
+                    aria-pressed={state.reactions.includes(reaction)}
+                    onClick={() => toggleReaction(reaction)}
+                    className={`${TOGGLE_CLASS} ${state.reactions.includes(reaction) ? SELECTED_CLASS : "bg-surface"}`}
+                  >
+                    {SOLIDS_REACTION_LABELS[reaction]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {state.reactions.includes("swelling") && (
+              <p role="alert" className="text-sm font-medium text-danger">
+                Swelling of the lips, face or tongue, or trouble breathing: call 995 now.
+              </p>
+            )}
+
+            <label className="block text-sm font-medium">
+              Note
+              <textarea
+                maxLength={500}
+                value={state.notes}
+                onChange={(event) => update("notes", event.target.value)}
+                className="mt-2 min-h-20 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+        </details>
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={busy || timeInvalid || !hasFood}
-          className="min-h-11 w-full rounded-lg bg-terracotta-dark px-4 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
-        >
-          {busy ? "Saving…" : "Save solids"}
-        </button>
-        <div className="flex justify-between">
+        <div className="sticky bottom-0 -mx-4 bg-surface px-4 py-2">
+          <button
+            type="submit"
+            disabled={busy || timeInvalid || !hasFood}
+            className="min-h-11 w-full rounded-lg bg-terracotta-dark px-4 py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
+          >
+            {busy ? "Saving…" : "Save solids"}
+          </button>
+        </div>
+        <div className="-mt-2 flex justify-between">
           <button type="button" onClick={onClose} className="hit-44 min-h-11 px-3 text-sm">
             Cancel
           </button>

@@ -51,16 +51,19 @@ for (const name of fixtureNames) {
         await solidsForm.getByRole("button", { name: "Add", exact: true }).click();
         await solidsForm.getByLabel("Add a food").fill("Egg");
         await solidsForm.getByRole("button", { name: "Add", exact: true }).click();
-        await solidsForm.getByRole("button", { name: "Finger food" }).click();
         await page.screenshot({ path: ".verify/shots/solids-log-form.png" });
+        // Optional details sit behind "More details".
+        await solidsForm.getByText("More details").click();
+        await solidsForm.getByRole("button", { name: "Finger food" }).click();
+        await expect(solidsForm.getByText(/Soft strips|Pea-sized|bite-sized/)).toBeVisible();
         await solidsForm.getByRole("button", { name: "Save solids" }).click();
         await expect(solidsForm).toBeHidden();
         await page.getByRole("tab", { name: "Solids" }).click();
-        await expect(page.getByText("Foods tried")).toBeVisible();
-        await expect(page.locator(".milk-consumption-card")).toContainText("2");
+        await expect(page.getByRole("button", { name: "Open food list, 2 foods tried" })).toBeVisible();
+        await expect(page.locator(".milk-consumption-card")).toContainText(/Breakfast|Lunch|Tea|Dinner/);
         await page.locator(".milk-consumption-card").screenshot({ path: ".verify/shots/solids-tab.png" });
-        await page.getByRole("button", { name: "Open food list" }).click();
-        await expect(page.getByRole("dialog", { name: "Foods" })).toContainText("2 foods tried");
+        await page.getByRole("button", { name: /^Open food list/ }).click();
+        await expect(page.getByRole("dialog", { name: "Foods" })).toContainText("2 of 100");
         await page.screenshot({ path: ".verify/shots/solids-foods.png" });
       } else if (name === "sick-episode") {
         const health = page.getByRole("region", { name: "Health check-in" });
