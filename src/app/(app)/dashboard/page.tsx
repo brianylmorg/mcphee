@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useId, useMemo, type CSSProperties } from "react";
 import Link from "next/link";
 import { useHousehold } from "@/lib/context/household-context";
-import { Baby as BabyIcon, BarChart3, Bell, ChartScatter, BellOff, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Heart, Info, LineChart, ListFilter, LogOut, Milk, Moon, NotebookPen, Pencil, Volume2, Pill, Plus, RotateCw, Scale, Snowflake, Thermometer, Trash2, TriangleAlert, X } from "lucide-react";
+import { Baby as BabyIcon, BarChart3, Bell, ChartScatter, BellOff, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Heart, Info, LineChart, ListFilter, LogOut, Milk, Moon, NotebookPen, Pencil, Volume2, Pill, Plus, RotateCw, Scale, Snowflake, Thermometer, Trash2, TriangleAlert, Utensils, X, ListChecks } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { formatAge, timeSince, median, formatTime, formatDate, formatWeight } from "@/lib/utils";
@@ -29,6 +29,10 @@ import ActivityTimelineCard from "@/components/ActivityTimelineCard";
 import ThemePreferenceControl from "@/components/ThemePreferenceControl";
 import SickModePanel from "@/components/SickModePanel";
 import MedicationLogModal from "@/components/MedicationLogModal";
+import SolidsLogModal from "@/components/SolidsLogModal";
+import SolidsDayPanel from "@/components/SolidsDayPanel";
+import SolidsFoodsSheet from "@/components/SolidsFoodsSheet";
+import { solidsDisplay, readSolidsDetails, type SolidsEntry } from "@/lib/solids";
 import CaretakerImportModal from "@/components/CaretakerImportModal";
 import ChildcareStatusTrigger from "@/components/ChildcareStatusTrigger";
 import ChildcareModePanel from "@/components/ChildcareModePanel";
@@ -186,6 +190,10 @@ export default function DashboardPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [inviteCode, setInviteCode] = useState("");
   const [showLogModal, setShowLogModal] = useState(false);
+  const [showSolidsModal, setShowSolidsModal] = useState(false);
+  const [solidsEntries, setSolidsEntries] = useState<SolidsEntry[] | null>(null);
+  const [glanceTab, setGlanceTab] = useState<"milk" | "solids">("milk");
+  const [showFoodsSheet, setShowFoodsSheet] = useState(false);
   const [showActivityMenu, setShowActivityMenu] = useState(false);
   const [showCaretakerImport, setShowCaretakerImport] = useState(false);
   const [caretakerImportSession, setCaretakerImportSession] = useState<ChildcareSessionSummary | null>(null);
@@ -348,12 +356,13 @@ export default function DashboardPage() {
     setSelectedMilkDate((current) => current || todayDateKey);
   }, [todayDateKey]);
   const isActivityFiltered = Boolean(activityDateFilter || activityTypeFilters.length > 0);
-  const activityActionTypes = ["bottlefeed", "breastfeed", "pump", "diaper", "note", "temperature", ...(sickModeActive ? ["medication"] : [])];
+  const activityActionTypes = ["bottlefeed", "breastfeed", "pump", "diaper", "solids", "note", "temperature", ...(sickModeActive ? ["medication"] : [])];
   const activityIcons: Record<string, LucideIcon> = {
     bottlefeed: Milk,
     breastfeed: Heart,
     pump: Droplet,
     diaper: BabyIcon,
+    solids: Utensils,
     vomit: TriangleAlert,
     bankadjust: Scale,
     bankfreeze: Snowflake,
@@ -371,6 +380,7 @@ export default function DashboardPage() {
     { value: "breastfeed", label: "Breastfeed" },
     { value: "pump", label: "Pump" },
     { value: "diaper", label: "Diaper" },
+    { value: "solids", label: "Solids" },
     { value: "note", label: "Note" },
     { value: "temperature", label: "Temperature" },
     { value: "sleep", label: "Sleep" },
@@ -1005,6 +1015,7 @@ export default function DashboardPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to delete activity");
       setDeleteActivity(null);
+      if (record.type === "solids") await fetchSolids();
       await fetchData();
       setActivityFilterRefresh((value) => value + 1);
     } catch (error) {
@@ -1258,6 +1269,7 @@ export default function DashboardPage() {
     }
 
     setEditingActivity(null);
+    if (type === "solids") { setShowSolidsModal(true); setShowActivityMenu(false); return; }
     setLogType(type);
     setShowLogModal(true);
     setShowActivityMenu(false);
@@ -1477,6 +1489,7 @@ export default function DashboardPage() {
     if (type === "bottlefeed") return "Bottlefeed";
     if (type === "breastfeed") return "Breastfeed";
     if (type === "diaper") return "Diaper";
+    if (type === "solids") return "Solids";
     if (type === "vomit") return "Vomit";
     if (type === "pump") return "Pump";
     if (type === "bankadjust") return "Bank adjustment";
@@ -1508,6 +1521,7 @@ export default function DashboardPage() {
   const getActivityDisplay = (activity: Activity): { title: string; subcategory: string; quantity: string } => {
     const d = parseDetails(activity);
     switch (activity.type) {
+      case "solids": return solidsDisplay(readSolidsDetails(d));
       case "bottlefeed": {
         let breastmilkAmount = 0;
         let formulaAmount = 0;
@@ -1692,6 +1706,28 @@ export default function DashboardPage() {
 
   const activeMilkDate = selectedMilkDate || todayDateKey;
   const isSelectedMilkToday = activeMilkDate === todayDateKey;
+  const fetchSolids = useCallback(async () => {
+    if (!baby?.id) return;
+    try {
+      const response = await fetch(`/api/solids?babyId=${encodeURIComponent(baby.id)}`);
+      const data = response.ok ? await response.json() : null;
+      if (Array.isArray(data?.entries)) setSolidsEntries(data.entries);
+    } catch { /* Keep the last known list while offline. */ }
+  }, [baby?.id]);
+  const selectGlanceTab = (tab: "milk" | "solids") => {
+    setGlanceTab(tab);
+    window.localStorage.setItem("mcphee:glance-tab", tab);
+  };
+  useEffect(() => {
+    const stored = window.localStorage.getItem("mcphee:glance-tab");
+    if (stored === "solids" || stored === "milk") setGlanceTab(stored);
+  }, []);
+  useEffect(() => {
+    if (glanceTab === "solids") void fetchSolids();
+  }, [glanceTab, activities, fetchSolids]);
+  useEffect(() => {
+    if (showSolidsModal || showFoodsSheet) void fetchSolids();
+  }, [showSolidsModal, showFoodsSheet, fetchSolids]);
   const activeSickSummary = sickMode?.schemaReady && sickMode.activeEpisode ? sickMode.summary : null;
   const historicalMilkSummary = milkHistory.find((day) => day.date === activeMilkDate);
   const defaultSelectedMilkSummary: MilkDaySummary = isSelectedMilkToday
@@ -2087,10 +2123,30 @@ export default function DashboardPage() {
         <section className="milk-consumption-card rounded-lg border border-border bg-surface p-2.5 shadow-sm">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 aria-label={isSelectedMilkToday ? "Today’s milk consumption" : "Milk consumption"} className="glance-card-title text-accent-strong">
+              <div role="tablist" aria-label="Daily summary" className="flex items-center gap-3">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={glanceTab === "milk"}
+                  onClick={() => selectGlanceTab("milk")}
+                  className={glanceTab === "milk" ? "glance-card-title text-accent-strong" : "text-sm text-muted"}
+                >
+                  Milk
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={glanceTab === "solids"}
+                  onClick={() => selectGlanceTab("solids")}
+                  className={glanceTab === "solids" ? "glance-card-title text-accent-strong" : "text-sm text-muted"}
+                >
+                  Solids
+                </button>
+              </div>
+              <h2 aria-label={isSelectedMilkToday ? "Today’s milk consumption" : "Milk consumption"} className="sr-only">
                 {isSelectedMilkToday ? "Today’s milk consumption" : "Milk consumption"}
               </h2>
-              {!isSelectedMilkToday && (
+              {glanceTab === "milk" && !isSelectedMilkToday && (
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted">
                   <span>{selectedMilkDateLabel}</span>
                   {selectedMilkSummary.isSickDay === true && (
@@ -2100,7 +2156,7 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="-mt-2 flex shrink-0 gap-1">
-              <button
+              {glanceTab === "milk" ? <button
                 type="button"
                 onClick={() => {
                   setShowMilkHistoryChart(true);
@@ -2111,7 +2167,17 @@ export default function DashboardPage() {
                 className="flex h-8 w-8 items-center justify-center rounded-full text-accent-strong transition-colors hover:bg-surface-muted"
               >
                 <BarChart3 aria-hidden="true" className="h-5 w-5" />
-              </button>
+              </button> : (
+                <button
+                  type="button"
+                  aria-label="Open food list"
+                  title="Foods"
+                  onClick={() => setShowFoodsSheet(true)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-accent-strong transition-colors hover:bg-surface-muted"
+                >
+                  <ListChecks aria-hidden="true" className="h-5 w-5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => selectMilkDate(shiftMilkDate(activeMilkDate, -1))}
@@ -2135,6 +2201,26 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {glanceTab === "solids" ? (
+            <SolidsDayPanel
+              entries={solidsEntries}
+              dayStart={Date.parse(activeMilkDate + "T00:00:00+08:00")}
+              isToday={isSelectedMilkToday}
+              now={Date.now()}
+              onLog={() => {
+                setEditingActivity(null);
+                setShowSolidsModal(true);
+              }}
+              onEdit={(entryId) => {
+                // Older meals aren't in the dashboard's recent list, so edit from the solids list.
+                const entry = solidsEntries?.find((item) => item.id === entryId);
+                if (!entry || !baby?.id) return;
+                setEditingActivity({ id: entry.id, type: "solids", started_at: entry.startedAt, details: entry.details });
+                setShowSolidsModal(true);
+              }}
+              onOpenFoods={() => setShowFoodsSheet(true)}
+            />
+          ) : <>
           <div className="milk-amounts mt-2 flex items-end justify-between gap-4">
             <div className="flex items-baseline gap-2">
               <span className="glance-primary-value text-warm-brown">
@@ -2256,6 +2342,7 @@ export default function DashboardPage() {
           </div>
 
           <RecentBottleFeeds feeds={activeSickSummary?.latestFeeds?.map((feed) => ({ id: feed.id, startedAt: feed.startedAt, amountMl: feed.totalMl })) ?? recentMilkFeeds} asleep={sleepState.state === "sleeping"} />
+          </>}
         </section>
         {baby?.id && (
             <MilkBank
@@ -2495,6 +2582,12 @@ export default function DashboardPage() {
                         // must never open the generic activity editor.
                         if (activity.careBoundary) return;
                         const record = activity.sourceActivity ?? activity;
+                        if (record.type === "solids") {
+                          setShowLogModal(false);
+                          setEditingActivity(record);
+                          setShowSolidsModal(true);
+                          return;
+                        }
                         if (record.type === "medication") {
                           setShowLogModal(false);
                           setEditingActivity(null);
@@ -2867,6 +2960,44 @@ export default function DashboardPage() {
       )}
 
       {/* Log Modal */}
+      {showFoodsSheet && (
+        <SolidsFoodsSheet
+          entries={solidsEntries ?? []}
+          now={Date.now()}
+          birthDate={baby?.birth_date ? new Date(baby.birth_date).toISOString() : null}
+          onClose={() => setShowFoodsSheet(false)}
+        />
+      )}
+      {showSolidsModal && baby?.id && (
+        <SolidsLogModal
+          babyId={baby.id}
+          userId={userId}
+          activity={editingActivity?.type === "solids" ? editingActivity : null}
+          recentEntries={solidsEntries ?? []}
+          babyBirthDate={baby.birth_date}
+          childcareOverride={childcareOverride}
+          onClose={() => {
+            setShowSolidsModal(false);
+            setEditingActivity(null);
+            setChildcareOverride(false);
+          }}
+          onDelete={editingActivity?.type === "solids" ? () => {
+            const target = editingActivity;
+            setShowSolidsModal(false);
+            setEditingActivity(null);
+            setChildcareOverride(false);
+            setDeleteActivity(target);
+          } : undefined}
+          onSuccess={() => {
+            setShowSolidsModal(false);
+            setEditingActivity(null);
+            setChildcareOverride(false);
+            void fetchSolids();
+            void fetchData();
+            setActivityFilterRefresh((value) => value + 1);
+          }}
+        />
+      )}
       {showLogModal && (
         <LogModal
           planBottleMl={planBottleMl}

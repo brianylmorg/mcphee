@@ -288,7 +288,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // Merge new details on top of existing
-    mergedDetails = { ...mergedDetails, ...body.details };
+    mergedDetails = body.type === "solids" ? body.details : { ...mergedDetails, ...body.details };
 
     if (body.type === "bottlefeed") {
       const tx = await db.transaction("write");

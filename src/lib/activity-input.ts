@@ -3,6 +3,7 @@ import type { Client } from "@libsql/client";
 import { FUTURE_CLOCK_SKEW_MS } from "./activity-time";
 import type { MilkLedgerActivity } from "./milk-bank-ledger";
 import { parseActivityDetails } from "./milk-volumes";
+import { sanitizeSolidsDetails } from "./solids";
 
 const VALID_TYPES = new Set([
   "bottlefeed",
@@ -15,6 +16,7 @@ const VALID_TYPES = new Set([
   "bankadjust",
   "note",
   "temperature",
+  "solids",
 ]);
 
 function isValidTimestamp(value: unknown): value is number {
@@ -32,7 +34,7 @@ export function validateActivityInput(body: Record<string, unknown>, now = Date.
   if (body.details != null && (typeof body.details !== "object" || Array.isArray(body.details))) {
     return "details must be an object";
   }
-  if ((body.type === "note" || body.type === "temperature" || body.type === "sleep" || body.type === "sleepblip")
+  if ((body.type === "note" || body.type === "temperature" || body.type === "solids" || body.type === "sleep" || body.type === "sleepblip")
       && Number(body.startedAt) > now + FUTURE_CLOCK_SKEW_MS) {
     return "startedAt cannot be in the future";
   }
@@ -45,6 +47,13 @@ export function validateActivityInput(body: Record<string, unknown>, now = Date.
   }
   if (body.type === "note" && (typeof details.notes !== "string" || !details.notes.trim())) {
     return "Note text is required";
+  }
+  if (body.type === "solids") {
+    // Solids details are replaced whole, never merged, so the stored row is
+    // always a clean SolidsDetails object.
+    const result = sanitizeSolidsDetails(details);
+    if ("error" in result) return result.error;
+    body.details = result.details;
   }
   if (body.type === "temperature") {
     const celsius = Number(details.celsius);

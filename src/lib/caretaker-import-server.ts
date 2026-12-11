@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { isCaretakerImportSchemaReady } from "@/db/caretaker-import-schema";
 import { parseActivityDetails } from "./milk-volumes";
+import { SOLIDS_TYPE } from "./solids";
 import {
   compareCaretakerActivities,
 } from "./caretaker-import";
@@ -385,6 +386,17 @@ export function isCaretakerOcrLine(value: unknown): value is CaretakerOcrLine {
 
 type ClashCandidate = { id: string | null; draft: CaretakerActivityDraft };
 
+/**
+ * Imported solids are staged as "Solids: …" notes but saved as solids rows.
+ * Compare a saved solids row as the note it came from, so re-importing the
+ * same screenshot is still seen as a duplicate (or a conflict if edited).
+ */
+function solidsAsImportNote(draft: CaretakerActivityDraft): CaretakerActivityDraft {
+  if ((draft.type as string) !== SOLIDS_TYPE) return draft;
+  const importText = typeof draft.details.importText === "string" ? draft.details.importText : "";
+  return { ...draft, type: "note", details: { notes: importText || "Solids" } };
+}
+
 export async function loadClashCandidates(
   db: Executor,
   babyId: string,
@@ -399,13 +411,13 @@ export async function loadClashCandidates(
   });
   const candidates: ClashCandidate[] = activities.rows.map((row) => ({
     id: String(row.id),
-    draft: {
+    draft: solidsAsImportNote({
       type: String(row.type) as CaretakerActivityDraft["type"],
       startedAt: Number(row.started_at),
       endedAt: row.ended_at == null ? null : Number(row.ended_at),
       details: parseActivityDetails(row.details),
       note: null,
-    },
+    }),
   }));
 
   const staged = await db.execute({

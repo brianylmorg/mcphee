@@ -36,6 +36,7 @@ import { assertMilkLedgerMutation, MilkLedgerError } from "@/lib/milk-bank-ledge
 import { generateId } from "@/lib/utils";
 import { loadPendingChildcareSession } from "@/lib/childcare-mode-server";
 import { reconcileOpenBlips } from "@/lib/sleep-blips-server";
+import { importedActivityToSave } from "@/lib/solids";
 
 export const runtime = "nodejs";
 
@@ -246,12 +247,13 @@ export async function POST(request: NextRequest) {
       const row = included[index];
       const activityId = activityIds[index];
       if (!retainedSleepIds.has(row.id)) {
+        const saved = importedActivityToSave(row.draft);
         await tx.execute({
           sql: `INSERT INTO activities (id, baby_id, type, started_at, ended_at, details, created_at, created_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
-            activityId, batch.baby_id, row.draft.type, row.draft.startedAt, row.draft.endedAt,
-            JSON.stringify(row.draft.details), now + index, member.name,
+            activityId, batch.baby_id, saved.type, row.draft.startedAt, row.draft.endedAt,
+            JSON.stringify(saved.details), now + index, member.name,
           ],
         });
       } else if (typeof row.draft.details.notes === "string" && row.draft.details.notes.trim()) {

@@ -10,6 +10,24 @@ Use a throwaway file: database for local reproduction. Never point local runs at
 
 ## Logging
 
+### Solids logging {#solids-logging}
+- **B calls it:** solids, food, BLW, puree, meal
+- **Reach it:** /dashboard → “Add activity” → “Solids”. In “Recent activity”, edit a Solids row to update its meal details.
+- **Fixture:** fresh-day
+- **Code:** `src/components/SolidsLogModal.tsx`, `src/lib/solids.ts`, `src/app/api/solids/route.ts`, `src/db/migrate-notes-to-solids.ts`, `src/app/(app)/dashboard/page.tsx`
+- **API / tables:** /api/activities POST/PUT/DELETE, /api/solids GET; activities, babies, users.
+- **Tests:** `src/components/SolidsLogModal.test.ts`, `src/lib/solids.test.ts` (parser, catalogue matching, validation), `src/app/api/caretaker-import/route.test.ts` (import saves solids; re-import is a duplicate), `e2e/dashboard.spec.ts` (fresh-day).
+- **Traps:** details are replaced whole on PUT, so cleared optional fields must be sent as empty values and imported servings/source/importText preserved. Childcare imports stage “Solids: …” notes and save as solids with importText for duplicate checks. Offered = tried: every logged meal counts once per food, whatever was eaten; mixed dishes count only the foods they name. Older “Solids: …”/“BLW …” notes are converted once by `src/db/migrate-notes-to-solids.ts` (dry run with --dry-run; backs up to ~/mcphee-backups).
+
+### Solids day view and food list {#solids-view}
+- **B calls it:** solids tab, food list, foods tried, allergens, 100 foods
+- **Reach it:** /dashboard → milk card “Solids” tab (day chevrons move the same day as milk) → “Open food list” → “Foods” / “Allergens”. Tap a meal row to edit it.
+- **Fixture:** fresh-day + log a solids meal
+- **API / tables:** /api/solids GET (on demand); activities, babies.
+- **Code:** `src/components/SolidsDayPanel.tsx`, `src/components/SolidsFoodsSheet.tsx`, `src/app/(app)/dashboard/page.tsx`
+- **Tests:** `src/components/SolidsDayPanel.test.ts`, `src/components/SolidsFoodsSheet.test.ts`, `e2e/dashboard.spec.ts` (fresh-day).
+- **Traps:** solids history is fetched on demand from `/api/solids`; it must stay out of dashboard polling. The milk card remembers its selected tab in `mcphee:glance-tab`.
+
 ### Bottle feeds and leftovers {#bottle-feeds}
 - **B calls it:** bottlefeed, bottle, formula, breast milk, leftover, wastage, 150-40
 - **Reach it:** /dashboard → “Add activity” → “Bottlefeed” → “Breast milk” or “Formula” → “Amount (ml)” → “Log activity”. In “Recent activity”, “Edit bottlefeed activity” opens the saved form; “Save changes” updates it.

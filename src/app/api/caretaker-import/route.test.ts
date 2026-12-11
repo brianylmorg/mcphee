@@ -672,3 +672,43 @@ test("a feed's leftover is deducted from the milk bank with the feed", async () 
     Date.now = originalNow;
   }
 });
+
+test("imported solids are saved as solids and a re-import is still a duplicate", async () => {
+  const originalNow = Date.now;
+  Date.now = () => NOW;
+  process.env.TURSO_DATABASE_URL = `file:/tmp/mcphee-caretaker-solids-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  delete process.env.TURSO_AUTH_TOKEN;
+  const client = createClient({ url: process.env.TURSO_DATABASE_URL });
+  try {
+    await createBaseSchema(client);
+    await applyCaretakerImportSchema(client);
+    const solidsLines = [
+      line("heading", 0, "Past Solid Foods"),
+      line("lunch", 10, "11:00 AM - Lunch, 1 Serving"),
+    ];
+    const staged = await stageImport(stageRequest(solidsLines, "stage-solids", 150));
+    assert.equal(staged.status, 200);
+    const body = await staged.json();
+    assert.equal(body.rows[0].draft.type, "note");
+    assert.equal(body.rows[0].draft.details.notes, "Solids: Lunch, 1 Serving");
+    assert.equal((await reviewImport(jsonRequest("/api/caretaker-import/review", "PATCH", {
+      batchId: body.batch.id, expectedRevision: 1, rows: [{ id: body.rows[0].id, action: "include" }],
+    }))).status, 200);
+    assert.equal((await commitImport(jsonRequest("/api/caretaker-import/commit", "POST", {
+      batchId: body.batch.id, requestId: "commit-solids", expectedRevision: 2,
+    }))).status, 200);
+    const all = (await client.execute("SELECT type, details FROM activities WHERE type != 'pump'")).rows;
+    const saved = all.filter((row) => row.type !== "sleep");
+    assert.deepEqual(saved.map((row) => row.type), ["solids"], JSON.stringify(all));
+    assert.deepEqual(JSON.parse(String(saved[0].details)), {
+      foods: [], meal: "lunch", servings: 1, source: "childcare", importText: "Solids: Lunch, 1 Serving",
+    });
+
+    const again = await stageImport(stageRequest(solidsLines, "stage-solids-again", 151));
+    assert.equal(again.status, 200);
+    assert.equal((await again.json()).rows[0].status, "duplicate");
+  } finally {
+    client.close();
+    Date.now = originalNow;
+  }
+});

@@ -9,7 +9,7 @@ import {
 
 export const TIMELINE_TYPES = new Set([
   "bottlefeed", "breastfeed", "pump", "diaper", "vomit", "sleep", "sleepblip", "bankadjust",
-  "note", "temperature", "bankfreeze", "bankthaw", "bankdiscard", "medication",
+  "note", "temperature", "solids", "bankfreeze", "bankthaw", "bankdiscard", "medication",
 ]);
 
 export type MedicationDoseReference = {
