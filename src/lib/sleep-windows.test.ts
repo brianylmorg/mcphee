@@ -9,6 +9,7 @@ import {
   calculateNapLengthZones,
   calculateNapZones,
   calculateSleepWindowHistory,
+  floorZoneAtAge,
   zoneConfidence,
   currentWakeWindow,
   medianNapMs,
@@ -174,6 +175,16 @@ test("nap zones reach further back when the last 14 days are mostly sick", () =>
   assert.equal(zones.nap[1]?.count, 14);
 });
 
+test("wake zones stop at 28 days while nap lengths can reach 60", () => {
+  const old = Array.from({ length: 3 }, (_, i) => ({
+    ...day(`old${i}`, [120]), napDurationsMs: [45 * minute],
+    naps: [{ index: 1, startedAt: 0, durationMs: 45 * minute }], napCount: 1, napTotalMs: 45 * minute,
+  }));
+  const days = [...old, ...Array.from({ length: 57 }, (_, i) => day(`recent${i}`, []))];
+  assert.equal(calculateNapZones(days).nap[1], undefined);
+  assert.equal(calculateNapLengthZones(days)[1]?.lookbackDays, 60);
+});
+
 test("windows from the 4th on are pooled", () => {
   const days = [day("a", [60, 60, 60, 90, 100]), day("b", [60, 60, 60, 95]), day("c", [60, 60, 60, 105])];
   assert.equal(calculateNapZones(days).nap[4]?.count, 4);
@@ -204,6 +215,19 @@ test("age guide picks the band for his age", () => {
   assert.equal(ageWakeWindowGuide(now + 1, now), null);
 });
 
+test("floorZoneAtAge keeps own wake ranges from opening before the age minimum", () => {
+  const zone = { count: 3, fromMs: 100 * minute, toMs: 170 * minute, medianMs: 130 * minute, lookbackDays: 14, startMinute: 0, endMinute: 0 };
+  const guide = { fromMs: 150 * minute, toMs: 210 * minute };
+  const floored = floorZoneAtAge(zone, guide);
+  assert.deepEqual([floored.fromMs, floored.toMs], [150 * minute, 180 * minute]);
+  assert.ok(floored.medianMs >= 150 * minute);
+  const alreadyAbove = { ...zone, fromMs: 160 * minute, toMs: 200 * minute, medianMs: 180 * minute };
+  assert.equal(floorZoneAtAge(alreadyAbove, guide), alreadyAbove);
+  assert.equal(floorZoneAtAge(zone, null), zone);
+  const low = floorZoneAtAge({ ...zone, fromMs: 60 * minute, toMs: 100 * minute, medianMs: 80 * minute }, guide);
+  assert.deepEqual([low.fromMs, low.toMs], [150 * minute, 180 * minute]);
+});
+
 test("nap hint prefers his own zone, then sick days while sick, then bedtime, then the age guide", () => {
   const now = sgt("2026-10-05", "12:00:00");
   const normal = calculateNapZones([day("a", [100, 150], 240), day("b", [110, 160], 250), day("c", [120, 140], 230)]);
@@ -226,6 +250,20 @@ test("nap hint prefers his own zone, then sick days while sick, then bedtime, th
   assert.equal(napHint({ current: at(30, 1), now, normal: empty, ageGuide: { fromMs: 120 * minute, toMs: 180 * minute } })?.source, "age");
   assert.equal(napHint({ current: at(30, 1), now, normal: empty }), null);
   assert.equal(napHint({ current: null, now, normal }), null);
+});
+
+test("nap hint floors own zones at the age minimum but leaves sick zones raw", () => {
+  const now = sgt("2026-10-05", "12:00:00");
+  const own = calculateNapZones([day("a", [80]), day("b", [90]), day("c", [100])]);
+  const sick = calculateNapZones([day("s1", [80]), day("s2", [90]), day("s3", [100])]);
+  const ageGuide = { fromMs: 150 * minute, toMs: 210 * minute };
+  const at = { index: 1, awakeSince: now - 60 * minute };
+  const usualHint = napHint({ current: at, now, normal: own, ageGuide });
+  assert.equal(usualHint?.fromMs, 150 * minute);
+  assert.equal(usualHint?.source, "own");
+  const sickHint = napHint({ current: at, now, normal: own, sick, isSick: true, ageGuide });
+  assert.equal(sickHint?.fromMs, 85 * minute);
+  assert.equal(sickHint?.source, "sick");
 });
 
 test("a stretch starting near his usual bedtime-stretch time heads to bed", () => {

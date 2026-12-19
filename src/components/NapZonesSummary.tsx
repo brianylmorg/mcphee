@@ -68,6 +68,7 @@ export function NapZonesSummary({ normal, sick, normalNaps, sickNaps, initialVie
       <li>Times: when they usually start and end, to the nearest 15 min.</li>
       <li>Confidence: higher with more, newer and steadier stretches.</li>
       <li>Last 14 days, or further back if too few. Age guide is a rough comparison.</li>
+      <li>The live nap glow never opens before the age guide.</li>
     </ul>
   </div>;
 }

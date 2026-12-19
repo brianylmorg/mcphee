@@ -197,6 +197,8 @@ export type NapZone = {
 
 /** Look back 14 days, or further when that has too few wake windows (after a sick spell, say). */
 export const NAP_ZONE_LOOKBACKS = [14, 28, 60];
+/** Older data lags behind a growing baby (B, 19 Dec 2026). */
+export const WAKE_ZONE_LOOKBACKS = [14, 28];
 
 /** Wake windows from the 4th on are pooled: few days have that many. */
 export const LAST_NAP_INDEX = 4;
@@ -285,7 +287,7 @@ export function calculateNapZones(
   days: readonly DailySleepWindows[],
   options: { lookbackDays?: number | readonly number[]; includeDate?: (date: string) => boolean } = {},
 ): NapZones {
-  const { first, dayCount } = zoneFinder(days, options);
+  const { first, dayCount } = zoneFinder(days, { ...options, lookbackDays: options.lookbackDays ?? WAKE_ZONE_LOOKBACKS });
   const nap: Partial<Record<number, NapZone>> = {};
   for (let index = 1; index <= LAST_NAP_INDEX; index += 1) {
     const zone = first((samples) => samples.wakeByIndex.get(index) ?? []);
@@ -425,6 +427,16 @@ export type NapHint = {
   index: number;
 };
 
+/** His own range can be dragged short by broken-up days; the live gauge never opens before the age guide (B, 19 Dec 2026). */
+export function floorZoneAtAge(zone: NapZone, ageGuide: { fromMs: number; toMs: number } | null | undefined): NapZone {
+  if (!ageGuide) return zone;
+  const fromMs = Math.max(zone.fromMs, ageGuide.fromMs);
+  const toMs = Math.max(zone.toMs, Math.min(ageGuide.toMs, fromMs + 30 * MINUTE_MS));
+  const medianMs = Math.min(Math.max(zone.medianMs, fromMs), toMs);
+  if (fromMs === zone.fromMs && toMs === zone.toMs && medianMs === zone.medianMs) return zone;
+  return { ...zone, fromMs, toMs, medianMs };
+}
+
 /** A stretch starting this close to his usual bedtime-stretch start heads to bed. */
 const BEDTIME_LEAD_MINUTES = 45;
 
@@ -449,9 +461,12 @@ export function napHint(input: {
   const index = Math.min(current.index, LAST_NAP_INDEX);
   const statusFor = (fromMs: number, toMs: number): NapHint["status"] => elapsed < fromMs ? "before" : elapsed <= toMs ? "in" : "past";
   const untilFor = (fromMs: number) => Math.max(0, fromMs - elapsed);
-  const fromZone = (zone: NapZone, source: NapHint["source"], leadsTo: NapHint["leadsTo"]): NapHint => ({
-    status: statusFor(zone.fromMs, zone.toMs), untilMs: untilFor(zone.fromMs), fromMs: zone.fromMs, toMs: zone.toMs, medianMs: zone.medianMs, source, leadsTo, index: current.index,
-  });
+  const fromZone = (rawZone: NapZone, source: NapHint["source"], leadsTo: NapHint["leadsTo"]): NapHint => {
+    const zone = source === "own" ? floorZoneAtAge(rawZone, ageGuide) : rawZone;
+    return {
+      status: statusFor(zone.fromMs, zone.toMs), untilMs: untilFor(zone.fromMs), fromMs: zone.fromMs, toMs: zone.toMs, medianMs: zone.medianMs, source, leadsTo, index: current.index,
+    };
+  };
 
   const startedMinute = sgtMinuteOfDay(current.awakeSince);
   const headsToBed = (zones: NapZones | null | undefined) => (
