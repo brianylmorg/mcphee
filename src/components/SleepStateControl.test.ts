@@ -106,13 +106,17 @@ test("asleep shows a short nap target under the timer, with a full sentence for 
     state, since, disabled: false, onSelect: () => undefined, napTarget,
   }));
   const min = 120 * 60_000;
-  const normal = render({ kind: "target", fromMs: 35 * 60_000, toMs: 73 * 60_000, behind: false, minMs: min });
+  const normal = render({ kind: "target", fromMs: 35 * 60_000, toMs: 73 * 60_000, behind: false, minMs: min, bedtimeCapped: false });
   assert.match(normal, /<span aria-hidden="true">Aim 35m–1h13 · by 14:13<\/span><span class="sr-only">Aim for a 35m–1h13 nap, waking between 13:35 and 14:13/);
-  assert.match(render({ kind: "target", fromMs: 0, toMs: 50 * 60_000, behind: false, minMs: min }), />Up to 50m · by 13:50</);
-  assert.match(render({ kind: "target", fromMs: min, toMs: min, behind: true, minMs: min }), />Aim 2h00 · short day<.*under 2h00 of naps/);
+  assert.match(render({ kind: "target", fromMs: 0, toMs: 50 * 60_000, behind: false, minMs: min, bedtimeCapped: false }), />Up to 50m · by 13:50</);
+  assert.match(render({ kind: "target", fromMs: min, toMs: min, behind: true, minMs: min, bedtimeCapped: false }), />Aim 2h00 · short day<.*under 2h00 of naps/);
   assert.match(render({ kind: "done" }), />Nap max reached</);
+  const bedtimeCopy = render({ kind: "target", fromMs: 0, toMs: 20 * 60_000, behind: false, minMs: min, bedtimeCapped: true });
+  assert.match(bedtimeCopy, />Wake by 13:20 · bedtime</);
+  const bedtimeNow = render({ kind: "target", fromMs: 0, toMs: 0, behind: false, minMs: min, bedtimeCapped: true });
+  assert.match(bedtimeNow, />Wake now · bedtime</);
   assert.doesNotMatch(render(null), /sleep-zone-clock/);
   assert.doesNotMatch(render({ kind: "done" }, "awake"), /Nap max/);
   // Short enough to stay left of the sleeping kid (~24 characters at 11px).
-  for (const text of ["Aim 1h05–2h00 · by 13:18", "Aim 2h00 · short day", "Up to 1h50 · by 13:50"]) assert.ok(text.length <= 24);
+  for (const text of ["Aim 1h05–2h00 · by 13:18", "Aim 2h00 · short day", "Up to 1h50 · by 13:50", "Wake by 13:20 · bedtime", "Wake now · bedtime"]) assert.ok(text.length <= 24);
 });

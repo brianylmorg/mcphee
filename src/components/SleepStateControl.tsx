@@ -66,6 +66,8 @@ function shortDuration(ms: number): string {
 export function napTargetCopy(target: NapTarget, since: number): { text: string; spoken: string } {
   if (target.kind === "done") return { text: "Nap max reached", spoken: "Today's naps have reached the daytime maximum for his age." };
   const wakeBy = formatClock(since + target.toMs);
+  if (target.bedtimeCapped && target.toMs <= 0) return { text: "Wake now · bedtime", spoken: "Wake him now to keep his usual bedtime." };
+  if (target.bedtimeCapped) return { text: `Wake by ${wakeBy} · bedtime`, spoken: `Wake him by ${wakeBy} to keep his usual bedtime.` };
   if (target.fromMs <= 0) {
     return { text: `Up to ${shortDuration(target.toMs)} · by ${wakeBy}`, spoken: `Today's minimum is met. Nap up to ${shortDuration(target.toMs)}, waking by ${wakeBy}.` };
   }

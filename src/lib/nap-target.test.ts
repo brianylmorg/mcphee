@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { napTarget, usualNapCount, NAP_TARGET_CAP_MS } from "./nap-target";
+import { latestNapWakeAt, napTarget, usualNapCount, NAP_TARGET_CAP_MS } from "./nap-target";
 import type { NapZone } from "./sleep-windows";
 
 const minute = 60_000;
@@ -18,13 +18,13 @@ test("splits what is left of the 2–3 h guide by his usual nap lengths", () => 
   const sessions = [night, { startedAt: at(10), endedAt: at(11, 6) }, { startedAt: at(13), endedAt: null }];
   const target = napTarget({ sessions, sleepStartedAt: at(13), guide, napIndex: 2, usualCount: 3, napLengths: lengths });
   // 66m so far: 54m–114m left, this nap's share 72/(72+40).
-  assert.deepEqual(target, { kind: "target", fromMs: 35 * minute, toMs: 73 * minute, behind: false, minMs: 2 * hour });
+  assert.deepEqual(target, { kind: "target", fromMs: 35 * minute, toMs: 73 * minute, behind: false, minMs: 2 * hour, bedtimeCapped: false });
 });
 
 test("the last nap gets everything left, capped at 2 h", () => {
   const sessions = [night, { startedAt: at(12), endedAt: at(12, 20) }, { startedAt: at(14), endedAt: null }];
   const target = napTarget({ sessions, sleepStartedAt: at(14), guide, napIndex: 2, usualCount: 2, napLengths: lengths });
-  assert.deepEqual(target, { kind: "target", fromMs: 100 * minute, toMs: NAP_TARGET_CAP_MS, behind: false, minMs: 2 * hour });
+  assert.deepEqual(target, { kind: "target", fromMs: 100 * minute, toMs: NAP_TARGET_CAP_MS, behind: false, minMs: 2 * hour, bedtimeCapped: false });
 });
 
 test("past the minimum it is 'up to'; at the maximum it is done", () => {
@@ -44,9 +44,9 @@ test("no target at night, at bedtime, without an age guide, or before morning wa
 
 test("unknown nap lengths split evenly; an extra nap counts as the last", () => {
   const sessions = [night, { startedAt: at(10), endedAt: null }];
-  assert.deepEqual(napTarget({ sessions, sleepStartedAt: at(10), guide, napIndex: 1, usualCount: 3, napLengths: {} }), { kind: "target", fromMs: 40 * minute, toMs: 60 * minute, behind: false, minMs: 2 * hour });
+  assert.deepEqual(napTarget({ sessions, sleepStartedAt: at(10), guide, napIndex: 1, usualCount: 3, napLengths: {} }), { kind: "target", fromMs: 40 * minute, toMs: 60 * minute, behind: false, minMs: 2 * hour, bedtimeCapped: false });
   const extra = napTarget({ sessions, sleepStartedAt: at(10), guide, napIndex: 5, usualCount: 3, napLengths: {} });
-  assert.deepEqual(extra, { kind: "target", fromMs: 2 * hour, toMs: NAP_TARGET_CAP_MS, behind: false, minMs: 2 * hour });
+  assert.deepEqual(extra, { kind: "target", fromMs: 2 * hour, toMs: NAP_TARGET_CAP_MS, behind: false, minMs: 2 * hour, bedtimeCapped: false });
 });
 
 test("usual nap count is the median of recent finished, well days", () => {
@@ -61,5 +61,27 @@ test("after a day with little sleep logged, the last nap is capped and flagged b
   // Back from childcare with 20m of naps: 1h40–2h40 left, but one nap stops at 2h.
   const sessions = [night, { startedAt: at(10), endedAt: at(10, 20) }, { startedAt: at(16), endedAt: null }];
   const target = napTarget({ sessions, sleepStartedAt: at(16), guide: { ...guide, minMs: 2.5 * hour }, napIndex: 2, usualCount: 2, napLengths: lengths });
-  assert.deepEqual(target, { kind: "target", fromMs: NAP_TARGET_CAP_MS, toMs: NAP_TARGET_CAP_MS, behind: true, minMs: 2.5 * hour });
+  assert.deepEqual(target, { kind: "target", fromMs: NAP_TARGET_CAP_MS, toMs: NAP_TARGET_CAP_MS, behind: true, minMs: 2.5 * hour, bedtimeCapped: false });
+});
+
+
+test("latest nap wake uses the usual bedtime minus the age-floored before-bed median", () => {
+  const bedtime = { ...zone(180), startMinute: 0, endMinute: 19 * 60 + 30 };
+  const ageGuide = { fromMs: 2.5 * hour, toMs: 3.5 * hour };
+  assert.equal(latestNapWakeAt({ sleepStartedAt: at(14), bedtime, ageGuide }), at(16, 30));
+  assert.equal(latestNapWakeAt({ sleepStartedAt: at(14), bedtime: null, ageGuide }), null);
+  assert.equal(latestNapWakeAt({ sleepStartedAt: at(14), bedtime: { ...bedtime, endMinute: 15 * 60 + 59 }, ageGuide }), null);
+  assert.equal(latestNapWakeAt({ sleepStartedAt: at(14), bedtime: { ...bedtime, medianMs: 2 * hour }, ageGuide }), at(17));
+});
+
+test("bedtime cap shortens a target, including to zero, while absent caps preserve it", () => {
+  const sessions = [night, { startedAt: at(14), endedAt: null }];
+  const base = { sessions, sleepStartedAt: at(14), guide, napIndex: 1, usualCount: 1, napLengths: lengths };
+  const capped = napTarget({ ...base, latestWakeAt: at(15) });
+  assert.deepEqual(capped, { kind: "target", fromMs: hour, toMs: hour, behind: false, minMs: 2 * hour, bedtimeCapped: true });
+  const past = napTarget({ ...base, latestWakeAt: at(13) });
+  assert.equal(past?.kind === "target" && past.toMs, 0);
+  assert.equal(past?.kind === "target" && past.bedtimeCapped, true);
+  const uncapped = napTarget(base);
+  assert.equal(uncapped?.kind === "target" && uncapped.bedtimeCapped, false);
 });

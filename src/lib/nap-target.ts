@@ -1,6 +1,6 @@
 import { calculateDailyNaps, NIGHT_ENDS_HOUR } from "./daily-naps";
 import type { DailyNapSession } from "./daily-naps";
-import { LAST_NAP_INDEX, percentile } from "./sleep-windows";
+import { floorZoneAtAge, LAST_NAP_INDEX, percentile } from "./sleep-windows";
 import type { DailySleepWindows, NapZone } from "./sleep-windows";
 
 const MINUTE_MS = 60 * 1000;
@@ -14,9 +14,22 @@ export const NAP_TARGET_CAP_MS = 2 * HOUR_MS;
 const MIN_COUNT_DAYS = 3;
 const COUNT_LOOKBACK_DAYS = 14;
 
+/** Latest wake that still leaves his usual before-bed stretch before his usual bedtime (B, 19 Dec 2026). */
+export function latestNapWakeAt(input: {
+  sleepStartedAt: number;
+  bedtime: NapZone | null | undefined;
+  ageGuide: { fromMs: number; toMs: number } | null | undefined;
+}): number | null {
+  const { sleepStartedAt, bedtime, ageGuide } = input;
+  if (!bedtime || bedtime.endMinute < 16 * 60) return null;
+  const beforeBedMs = floorZoneAtAge(bedtime, ageGuide).medianMs;
+  const dayStart = Math.floor((sleepStartedAt + SGT_OFFSET_MS) / (24 * HOUR_MS)) * (24 * HOUR_MS) - SGT_OFFSET_MS;
+  return dayStart + bedtime.endMinute * MINUTE_MS - beforeBedMs;
+}
+
 export type NapTarget =
   /** behind: this nap's share of the minimum is past the cap, so the day will likely end under the guide (common after childcare). */
-  | { kind: "target"; fromMs: number; toMs: number; behind: boolean; minMs: number }
+  | { kind: "target"; fromMs: number; toMs: number; behind: boolean; minMs: number; bedtimeCapped: boolean }
   /** Today's naps already reach the age maximum. */
   | { kind: "done" };
 
@@ -40,7 +53,7 @@ export function usualNapCount(days: readonly DailySleepWindows[], todayDate: str
  * daytime total. What is left of the guide (min and max, less today's naps
  * before this one) is shared between this nap and the naps he usually still
  * has today, in proportion to his usual length for each, and the top is capped
- * at NAP_TARGET_CAP_MS. Null for night sleep, bedtime, or before morning wake.
+ * at NAP_TARGET_CAP_MS. A bedtime cap can shorten it further to preserve the usual before-bed awake stretch. Null for night sleep, bedtime, or before morning wake.
  */
 export function napTarget(input: {
   sessions: readonly DailyNapSession[];
@@ -52,8 +65,9 @@ export function napTarget(input: {
   usualCount: number | null;
   /** His usual nap lengths by nap of the day (calculateNapLengthZones). */
   napLengths: Partial<Record<number, NapZone>>;
+  latestWakeAt?: number | null;
 }): NapTarget | null {
-  const { sessions, sleepStartedAt, guide, napIndex, usualCount, napLengths } = input;
+  const { sessions, sleepStartedAt, guide, napIndex, usualCount, napLengths, latestWakeAt } = input;
   if (!guide || !Number.isFinite(sleepStartedAt)) return null;
   const hour = new Date(sleepStartedAt + SGT_OFFSET_MS).getUTCHours();
   if (hour < NIGHT_ENDS_HOUR || hour >= BEDTIME_HOUR) return null;
@@ -73,8 +87,14 @@ export function napTarget(input: {
     ? (weights[0] as number) / weights.reduce<number>((sum, weight) => sum + (weight as number), 0)
     : 1 / napsLeft;
 
-  const toMs = Math.min(highBudget * share, NAP_TARGET_CAP_MS);
-  const fromMs = Math.min(lowBudget * share, toMs);
+  let toMs = Math.min(highBudget * share, NAP_TARGET_CAP_MS);
+  let fromMs = Math.min(lowBudget * share, toMs);
+  let bedtimeCapped = false;
+  if (latestWakeAt != null && sleepStartedAt + toMs > latestWakeAt) {
+    toMs = Math.max(0, latestWakeAt - sleepStartedAt);
+    fromMs = Math.min(fromMs, toMs);
+    bedtimeCapped = true;
+  }
   const behind = lowBudget * share > NAP_TARGET_CAP_MS;
-  return { kind: "target", fromMs: Math.round(fromMs / MINUTE_MS) * MINUTE_MS, toMs: Math.round(toMs / MINUTE_MS) * MINUTE_MS, behind, minMs: guide.minMs };
+  return { kind: "target", fromMs: Math.round(fromMs / MINUTE_MS) * MINUTE_MS, toMs: Math.round(toMs / MINUTE_MS) * MINUTE_MS, behind, minMs: guide.minMs, bedtimeCapped };
 }

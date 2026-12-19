@@ -38,7 +38,7 @@ import ChildcareStatusTrigger from "@/components/ChildcareStatusTrigger";
 import ChildcareModePanel from "@/components/ChildcareModePanel";
 import ChildcareHandoverCard from "@/components/ChildcareHandoverCard";
 import { childcareHandover } from "@/lib/childcare-handover";
-import { napTarget, usualNapCount } from "@/lib/nap-target";
+import { latestNapWakeAt, napTarget, usualNapCount } from "@/lib/nap-target";
 import MedicationDoseEditModal from "@/components/MedicationDoseEditModal";
 import MedicationPrescriptionModal from "@/components/MedicationPrescriptionModal";
 import SickMilkProgress from "@/components/SickMilkProgress";
@@ -340,8 +340,9 @@ export default function DashboardPage() {
       napIndex: (today?.napCount ?? 0) + 1,
       usualCount: usualNapCount(sleepWindowDays, todayDateKey, (date) => sleepSickDates.has(date)),
       napLengths: normalNapLengthZones,
+      latestWakeAt: latestNapWakeAt({ sleepStartedAt: sleepingSince, bedtime: normalNapZones.bedtime, ageGuide: ageWakeWindowGuide(birthDate, sleepingSince) }),
     });
-  }, [sleepingSince, isSickNow, atChildcareNow, sleepWindowDays, todayDateKey, sleepActivities, birthDate, sleepSickDates, normalNapLengthZones]);
+  }, [sleepingSince, isSickNow, atChildcareNow, sleepWindowDays, todayDateKey, sleepActivities, birthDate, sleepSickDates, normalNapLengthZones, normalNapZones]);
   const nightPlanNow = Date.now();
   const nightPlan = useMemo(() => computeNightPlan({
     sleeps: sleepActivities, feeds: nightFeeds, weights: recentWeights, isSick: isSickNow, now: nightPlanNow,
