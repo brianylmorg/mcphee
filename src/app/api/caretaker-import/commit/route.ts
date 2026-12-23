@@ -194,6 +194,9 @@ export async function POST(request: NextRequest) {
 
     const retainedSleepIds = new Map(sleepPlan.retainedExact.map((nap) => [nap.rowId, nap.activityId]));
     const activityIds = included.map((row) => retainedSleepIds.get(row.id) ?? generateId());
+    const babyBirth = await tx.execute({ sql: "SELECT birth_date FROM babies WHERE id = ?", args: [batch.baby_id] });
+    const birthDateValue = babyBirth.rows[0]?.birth_date;
+    const birthDate = birthDateValue == null ? null : Number(birthDateValue);
     const ledgerEvents = await milkLedgerForHousehold(tx as unknown as ReturnType<typeof createDB>, member.householdId);
     const bottleEvents = included.flatMap((row, index) => row.draft.type === "bottlefeed" ? [{
       id: activityIds[index],
@@ -247,7 +250,7 @@ export async function POST(request: NextRequest) {
       const row = included[index];
       const activityId = activityIds[index];
       if (!retainedSleepIds.has(row.id)) {
-        const saved = importedActivityToSave(row.draft);
+        const saved = importedActivityToSave(row.draft, birthDate);
         await tx.execute({
           sql: `INSERT INTO activities (id, baby_id, type, started_at, ended_at, details, created_at, created_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

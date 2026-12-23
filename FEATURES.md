@@ -14,10 +14,10 @@ Use a throwaway file: database for local reproduction. Never point local runs at
 - **B calls it:** solids, food, BLW, puree, meal
 - **Reach it:** /dashboard → “Add activity” → “Solids”. In “Recent activity”, edit a Solids row to update its meal details.
 - **Fixture:** fresh-day
-- **Code:** `src/components/SolidsLogModal.tsx`, `src/lib/solids.ts`, `src/app/api/solids/route.ts`, `src/db/migrate-notes-to-solids.ts`, `src/app/(app)/dashboard/page.tsx`
+- **Code:** `src/components/SolidsLogModal.tsx`, `src/lib/solids.ts`, `src/lib/childcare-menu.ts`, `src/app/api/solids/route.ts`, `src/db/migrate-notes-to-solids.ts`, `src/app/(app)/dashboard/page.tsx`
 - **API / tables:** /api/activities POST/PUT/DELETE, /api/solids GET; activities, babies, users.
-- **Tests:** `src/components/SolidsLogModal.test.ts`, `src/lib/solids.test.ts` (parser, catalogue matching, validation), `src/app/api/caretaker-import/route.test.ts` (import saves solids; re-import is a duplicate), `e2e/dashboard.spec.ts` (fresh-day).
-- **Traps:** details are replaced whole on PUT, so cleared optional fields must be sent as empty values and imported servings/source/importText preserved. Childcare imports stage “Solids: …” notes and save as solids with importText for duplicate checks. Offered = tried: every logged meal counts once per food, whatever was eaten; mixed dishes count only the foods they name. Older “Solids: …”/“BLW …” notes are converted once by `src/db/migrate-notes-to-solids.ts` (dry run with --dry-run; backs up to ~/mcphee-backups).
+- **Tests:** `src/components/SolidsLogModal.test.ts`, `src/lib/solids.test.ts` (parser, catalogue matching, validation), `src/lib/childcare-menu.test.ts` (menu lookup), `src/app/api/caretaker-import/route.test.ts` (import saves solids; re-import is a duplicate), `e2e/dashboard.spec.ts` (fresh-day).
+- **Traps:** details are replaced whole on PUT, so cleared optional fields must be sent as empty values and imported servings/source/importText preserved. Childcare imports stage “Solids: …” notes and save as solids with importText for duplicate checks. Imported childcare solids with no dish are filled from the menu by SGT weekday, week rotation and age column; rotation breaks if the centre skips a week; importText is left as imported. Offered = tried: every logged meal counts once per food, whatever was eaten; mixed dishes count only the foods they name. Older “Solids: …”/“BLW …” notes are converted once by `src/db/migrate-notes-to-solids.ts` (dry run with --dry-run; backs up to ~/mcphee-backups).
 
 ### Solids day view and food list {#solids-view}
 - **B calls it:** solids tab, food list, foods tried, allergens, 100 foods

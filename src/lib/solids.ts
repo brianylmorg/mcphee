@@ -1,3 +1,5 @@
+import { childcareMenuDish } from "./childcare-menu";
+
 /**
  * Solids: meals a baby eats, stored as `activities` rows of type "solids".
  * details is a SolidsDetails JSON object. Foods are catalogue ids where the
@@ -517,13 +519,25 @@ export function servingTip(ageMonths: number | null): string | null {
  * Childcare imports stage solids as "Solids: …" notes for review. On commit
  * they are saved as solids rows; every other draft is saved unchanged.
  */
-export function importedActivityToSave(draft: { type: string; startedAt: number; details: Record<string, unknown> }): {
+export function importedActivityToSave(draft: { type: string; startedAt: number; details: Record<string, unknown> }, birthDate: number | null = null): {
   type: string;
   details: Record<string, unknown>;
 } {
   if (draft.type === "note" && typeof draft.details.notes === "string") {
     const solids = parseSolidsNote(draft.details.notes, draft.startedAt);
-    if (solids) return { type: SOLIDS_TYPE, details: { ...solids, source: "childcare", importText: draft.details.notes.trim() } };
+    if (solids) {
+      const details = { ...solids, source: "childcare" as const, importText: draft.details.notes.trim() };
+      if (!details.dish && details.meal) {
+        const dish = childcareMenuDish(draft.startedAt, details.meal, birthDate);
+        if (dish) {
+          details.dish = dish;
+          details.foods = matchFoods(dish);
+          const texture = textureFromText(dish);
+          if (texture) details.texture = texture;
+        }
+      }
+      return { type: SOLIDS_TYPE, details };
+    }
   }
   return { type: draft.type, details: draft.details };
 }

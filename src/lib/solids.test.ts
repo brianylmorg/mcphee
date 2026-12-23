@@ -120,12 +120,20 @@ test("solidsDisplay builds a diary line", () => {
 });
 
 test("importedActivityToSave turns staged solids notes into solids rows only", () => {
-  const at = sgt("2026-12-11T11:00:00");
+  const at = sgt("2026-12-16T11:00:00");
   const saved = importedActivityToSave({ type: "note", startedAt: at, details: { notes: "Solids: Lunch, 1 Serving" } });
   assert.equal(saved.type, "solids");
   assert.equal(saved.details.meal, "lunch");
   assert.equal(saved.details.importText, "Solids: Lunch, 1 Serving");
   assert.equal(saved.details.source, "childcare");
+  assert.deepEqual(saved.details.foods, []);
+  const birthDate = sgt("2026-03-30T00:00:00");
+  const filled = importedActivityToSave({ type: "note", startedAt: at, details: { notes: "Solids: Lunch, 1 Serving" } }, birthDate);
+  assert.equal(filled.details.dish, "cream of potato, fish & carrot soup");
+  assert.deepEqual(filled.details.foods, ["potato", "fish", "carrot"]);
+  assert.equal(filled.details.importText, "Solids: Lunch, 1 Serving");
+  const explicit = importedActivityToSave({ type: "note", startedAt: at, details: { notes: "Solids: Tea Break, 0.25 Serving - pumpkin puree" } }, birthDate);
+  assert.equal(explicit.details.dish, "pumpkin puree");
   const care = importedActivityToSave({ type: "note", startedAt: at, details: { notes: "Slept well" } });
   assert.deepEqual(care, { type: "note", details: { notes: "Slept well" } });
   const feed = importedActivityToSave({ type: "bottlefeed", startedAt: at, details: { amount: 120 } });
