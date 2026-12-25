@@ -255,6 +255,17 @@ function collectSamples(days: readonly DailySleepWindows[]): DaySamples {
   return samples;
 }
 
+/**
+ * One-off days left out of every trend (zones, nap lengths, usual nap count,
+ * chart typical), sick or not. Their bars still show on the charts.
+ * 2026-12-23: the last nap (17:42) ran on as night sleep (B, 23 Dec 2026).
+ */
+export const TREND_EXCLUDED_DATES: ReadonlySet<string> = new Set(["2026-12-23"]);
+
+export function isTrendExcludedDate(date: string): boolean {
+  return TREND_EXCLUDED_DATES.has(date);
+}
+
 /** Shared lookback ladder: each zone uses the shortest lookback with enough samples. */
 function zoneFinder(
   days: readonly DailySleepWindows[],
@@ -264,7 +275,7 @@ function zoneFinder(
   const ladder = typeof lookbackDays === "number" ? [lookbackDays] : lookbackDays;
   const byLookback = ladder.map((lookback) => ({
     lookback,
-    samples: collectSamples(days.slice(-lookback).filter((day) => includeDate(day.date))),
+    samples: collectSamples(days.slice(-lookback).filter((day) => !isTrendExcludedDate(day.date) && includeDate(day.date))),
   }));
   const first = (pick: (samples: DaySamples) => Sample[]): NapZone | null => {
     for (const { lookback, samples } of byLookback) {

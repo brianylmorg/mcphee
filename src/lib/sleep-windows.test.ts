@@ -348,3 +348,18 @@ test("wake windows start after the end of the night, including an early back-to-
   assert.deepEqual(today.wakeWindows.map((w) => [w.index, w.durationMs / minute]), [[1, 138]]);
   assert.deepEqual(currentWakeWindow(sessions, sgt("2026-10-20", "13:00:00")), { index: 2, awakeSince: sgt("2026-10-20", "12:15:00") });
 });
+
+test("trend-excluded days (23 Dec 2026, nap ran on as night) stay out of every zone", () => {
+  const days = [
+    day("2026-12-20", [150, 180], 200),
+    day("2026-12-21", [160, 170], 210),
+    day("2026-12-22", [140, 190], 220),
+    day("2026-12-23", [100, 100], 30),
+  ];
+  const zones = calculateNapZones(days);
+  assert.equal(zones.dayCount, 3);
+  assert.equal(zones.nap[1]?.count, 3);
+  assert.equal(zones.bedtime?.medianMs, 210 * minute);
+  const sick = calculateNapZones(days, { includeDate: (date) => date === "2026-12-23" });
+  assert.equal(sick.bedtime, null);
+});

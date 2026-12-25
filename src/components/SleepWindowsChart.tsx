@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import type { DailySleepWindows } from "@/lib/sleep-windows";
-import { LAST_NAP_INDEX, medianNapMs, percentile } from "@/lib/sleep-windows";
+import { isTrendExcludedDate, LAST_NAP_INDEX, medianNapMs, percentile } from "@/lib/sleep-windows";
 import { formatElapsedDuration } from "@/lib/elapsed-time";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,7 +50,7 @@ export function SleepWindowsChart({ days, metric, sickDates, ageGuide }: {
   const availableHeight = baseline - topPadding;
   const yFor = (value: number) => baseline - value / maxScale * availableHeight;
   // Sick days are left out of the typical figure, as they are from the zones.
-  const recentWellDays = days.slice(-7).filter((day) => !sickDates.has(day.date));
+  const recentWellDays = days.slice(-7).filter((day) => !sickDates.has(day.date) && !isTrendExcludedDate(day.date));
   const typical = percentile(wake ? recentWellDays.flatMap((day) => day.wakeWindows.filter((window) => window.endsIn === "nap").map((window) => window.durationMs)) : recentWellDays.flatMap((day) => day.napDurationsMs), 0.5);
   const typicalLabel = typical == null ? "—" : formatElapsedDuration(typical);
   const legend = wake ? <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">

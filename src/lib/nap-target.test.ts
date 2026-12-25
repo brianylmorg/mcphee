@@ -85,3 +85,11 @@ test("bedtime cap shortens a target, including to zero, while absent caps preser
   const uncapped = napTarget(base);
   assert.equal(uncapped?.kind === "target" && uncapped.bedtimeCapped, false);
 });
+
+test("usual nap count leaves out trend-excluded days", () => {
+  const days = ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"].map((date, i) => ({
+    date, napCount: [3, 3, 3, 1][i], wakeWindowCount: 0, wakeWindowTotalMs: 0, napTotalMs: 0, wakeWindows: [], napDurationsMs: [], naps: [],
+  }));
+  assert.equal(usualNapCount(days.slice(1), "2026-12-24"), null);
+  assert.equal(usualNapCount(days, "2026-12-24"), 3);
+});

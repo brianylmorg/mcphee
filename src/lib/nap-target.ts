@@ -1,6 +1,6 @@
 import { calculateDailyNaps, NIGHT_ENDS_HOUR } from "./daily-naps";
 import type { DailyNapSession } from "./daily-naps";
-import { floorZoneAtAge, LAST_NAP_INDEX, percentile } from "./sleep-windows";
+import { floorZoneAtAge, isTrendExcludedDate, LAST_NAP_INDEX, percentile } from "./sleep-windows";
 import type { DailySleepWindows, NapZone } from "./sleep-windows";
 
 const MINUTE_MS = 60 * 1000;
@@ -35,12 +35,12 @@ export type NapTarget =
 
 /**
  * His usual number of naps a day: the median over the last 14 finished days
- * (today and sick days left out) with at least one nap, rounded. Null with
+ * (today, sick days and trend-excluded days left out) with at least one nap, rounded. Null with
  * fewer than three such days.
  */
 export function usualNapCount(days: readonly DailySleepWindows[], todayDate: string, isSickDate: (date: string) => boolean = () => false): number | null {
   const counts = days
-    .filter((day) => day.date < todayDate && !isSickDate(day.date))
+    .filter((day) => day.date < todayDate && !isSickDate(day.date) && !isTrendExcludedDate(day.date))
     .slice(-COUNT_LOOKBACK_DAYS)
     .map((day) => day.napCount)
     .filter((count) => count > 0);
