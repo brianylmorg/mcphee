@@ -120,3 +120,12 @@ test("as-needed, undosed and stale medications never push", () => {
   assert.deepEqual(planPushes(input({ medications: [med({ latestDose: null })], now: at("14:00") })), []);
   assert.deepEqual(planPushes(input({ medications: [med()], now: at("14:30") + 12 * HOUR + MIN })), []);
 });
+
+test("pushes based on times before a pending childcare log are held", () => {
+  const pending = at("09:00");
+  const feed = { id: "f1", startedAt: at("07:00") };
+  assert.deepEqual(planPushes(input({ lastFeed: feed, childcareLogPendingSince: pending })), []);
+  assert.equal(planPushes(input({ lastFeed: feed })).length, 1);
+  assert.deepEqual(planPushes(input({ napHint: hint(), awakeSince: at("08:00"), childcareLogPendingSince: pending })), []);
+  assert.equal(planPushes(input({ napHint: hint(), awakeSince: at("09:10"), childcareLogPendingSince: pending })).length, 1);
+});

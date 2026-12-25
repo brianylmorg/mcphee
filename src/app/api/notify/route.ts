@@ -24,6 +24,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SLEEP_LOOKBACK_MS = 92 * DAY_MS;
 /** A push that cannot be delivered within this window is dropped by the push service. */
 const PUSH_TTL_SECONDS = 30 * 60;
+/** After this long, a childcare check-out with no imported log no longer holds pushes. */
+const CHILDCARE_LOG_WAIT_MS = 12 * 60 * 60 * 1000;
 
 type Row = Record<string, unknown>;
 
@@ -56,12 +58,29 @@ async function householdPushState(db: Client, householdId: string, now: number) 
   const userNames = new Map(users.rows.map((row) => [String(row.id), String(row.name)]));
 
   let atChildcare = false;
+  let childcareLogPendingSince: number | null = null;
   if (await isChildcareModeSchemaReady(db)) {
     const care = await db.execute({
       sql: "SELECT id FROM childcare_sessions WHERE baby_id = ? AND checked_out_at IS NULL AND removed_at IS NULL LIMIT 1",
       args: [babyId],
     });
     atChildcare = care.rows.length > 0;
+    if (!atChildcare) {
+      // Feeds and naps at childcare arrive later, by import. Until any activity
+      // from the session is logged, the last feed and wake time are stale.
+      const recent = await db.execute({
+        sql: `SELECT s.checked_out_at,
+                     EXISTS (SELECT 1 FROM activities a WHERE a.baby_id = s.baby_id
+                             AND a.type IN ('bottlefeed', 'breastfeed', 'sleep')
+                             AND a.started_at BETWEEN s.checked_in_at AND s.checked_out_at) AS logged
+              FROM childcare_sessions s
+              WHERE s.baby_id = ? AND s.checked_out_at IS NOT NULL AND s.removed_at IS NULL AND s.checked_out_at > ?
+              ORDER BY s.checked_out_at DESC LIMIT 1`,
+        args: [babyId, now - CHILDCARE_LOG_WAIT_MS],
+      });
+      const session = recent.rows[0];
+      if (session && Number(session.logged) !== 1) childcareLogPendingSince = Number(session.checked_out_at);
+    }
   }
 
   let episodes: { id: string; startedAt: number; endedAt: number | null }[] = [];
@@ -142,6 +161,7 @@ async function householdPushState(db: Client, householdId: string, now: number) 
     babyName: String(baby.name),
     asleep,
     atChildcare,
+    childcareLogPendingSince,
     feedInProgress: timer.rows.length > 0,
     lastFeed: feed ? { id: String(feed.id), startedAt: Number(feed.started_at) } : null,
     napHint: hint,

@@ -130,6 +130,37 @@ test("no feed push while asleep or checked in at childcare", async () => {
   });
 });
 
+test("after childcare check-out, feed push waits for the childcare log (24 Dec 2026)", async () => {
+  await fixture(async (db) => {
+    clock = at("09:50");
+    await db.execute({
+      sql: `INSERT INTO childcare_sessions (id, baby_id, checked_in_at, checked_out_at, check_in_request_id, created_at, updated_at)
+            VALUES ('care','baby',?,?,'req',?,?)`,
+      args: [at("08:00"), at("09:40"), clock, clock],
+    });
+    // Feed at 07:00 looks 2h50 old, but the childcare feeds are not imported yet.
+    assert.deepEqual((await (await notify()).json()).keys, []);
+    // Imported: an 08:30 feed during the session. No push (only 1h20 since).
+    await db.execute({ sql: "INSERT INTO activities VALUES ('carefeed','baby','bottlefeed',?,NULL,'{}',?,NULL)", args: [at("08:30"), clock] });
+    assert.deepEqual((await (await notify()).json()).keys, []);
+    clock = at("11:15");
+    assert.deepEqual((await (await notify()).json()).keys, ["feed:carefeed"]);
+  });
+});
+
+test("a home feed after check-out pushes normally even without the childcare log", async () => {
+  await fixture(async (db) => {
+    await db.execute({
+      sql: `INSERT INTO childcare_sessions (id, baby_id, checked_in_at, checked_out_at, check_in_request_id, created_at, updated_at)
+            VALUES ('care','baby',?,?,'req',?,?)`,
+      args: [at("07:10"), at("07:20"), clock, clock],
+    });
+    await db.execute({ sql: "INSERT INTO activities VALUES ('homefeed','baby','bottlefeed',?,NULL,'{}',?,NULL)", args: [at("07:30"), clock] });
+    clock = at("10:15");
+    assert.deepEqual((await (await notify()).json()).keys, ["feed:homefeed"]);
+  });
+});
+
 test("a failed delivery is retried on the next run; a gone device is removed", async () => {
   await fixture(async (db) => {
     clock = at("09:45");
