@@ -30,6 +30,12 @@ export type PushPlanInput = {
   babyName: string;
   asleep: boolean;
   atChildcare: boolean;
+  /**
+   * Check-out time of today's childcare session while its log (feeds, naps) is
+   * not in the app yet; null otherwise. Until then the last feed and wake time
+   * are stale, so feed and nap pushes based on them are held (B, 25 Dec 2026).
+   */
+  childcareLogPendingSince?: number | null;
   /** True while a breastfeed timer is running: a feed is happening. */
   feedInProgress: boolean;
   /** Newest bottle feed or breastfeed. */
@@ -73,6 +79,8 @@ export function isQuietHours(now: number): boolean {
 function napPush(input: PushPlanInput): PlannedPush | null {
   const hint = input.napHint;
   if (!hint || input.asleep || input.atChildcare || input.awakeSince == null) return null;
+  const pending = input.childcareLogPendingSince;
+  if (pending != null && input.awakeSince < pending) return null;
   if (hint.source === "age") return null;
   const soon = hint.status === "before" && hint.untilMs <= NAP_LEAD_MS;
   if (!soon && hint.status !== "in") return null;
@@ -90,6 +98,8 @@ function napPush(input: PushPlanInput): PlannedPush | null {
 function feedPush(input: PushPlanInput): PlannedPush | null {
   const feed = input.lastFeed;
   if (!feed || input.asleep || input.atChildcare || input.feedInProgress) return null;
+  const pending = input.childcareLogPendingSince;
+  if (pending != null && feed.startedAt < pending) return null;
   const elapsed = input.now - feed.startedAt;
   if (elapsed < MILK_DUE_FROM_MS || elapsed >= MILK_STALE_FROM_MS) return null;
   const past = elapsed >= MILK_PAST_FROM_MS;
