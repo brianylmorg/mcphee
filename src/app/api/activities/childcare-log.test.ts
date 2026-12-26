@@ -40,7 +40,7 @@ async function activitiesFrom(path: string, household = "house-1") {
 async function openTestDb(prefix: string) {
   const savedUrl = process.env.TURSO_DATABASE_URL;
   const savedToken = process.env.TURSO_AUTH_TOKEN;
-  const dbPath = `/tmp/mcphee-childcare-log-${prefix}-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-childcare-log-${prefix}-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: `file:${dbPath}` });

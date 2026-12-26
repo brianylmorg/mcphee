@@ -69,7 +69,7 @@ test("caretaker migration endpoint is bearer-protected, additive, idempotent, an
   const previousToken = process.env.TURSO_AUTH_TOKEN;
   const previousMigrationKey = process.env.MIGRATION_KEY;
   const previousCronSecret = process.env.CRON_SECRET;
-  const dbPath = `/tmp/mcphee-caretaker-admin-migrate-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-caretaker-admin-migrate-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   delete process.env.CRON_SECRET;

@@ -156,7 +156,7 @@ function jsonRequest(path: string, method: string, body: unknown, options = {}) 
 test("caretaker import is household-bound, reviewed, replay-safe, ledger-safe, and purges private source", async () => {
   const originalNow = Date.now;
   Date.now = () => NOW;
-  const dbPath = `/tmp/mcphee-caretaker-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-caretaker-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: process.env.TURSO_DATABASE_URL });

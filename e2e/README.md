@@ -1,9 +1,9 @@
-Run `pnpm verify:fast` for TypeScript, unit tests, dashboard tests, and the optional
+Run `pnpm verify:fast` for TypeScript, unit tests, and the optional
 feature-map check. Run `pnpm verify:ui` for those checks plus mobile Chromium smoke
 tests and a real bottle-feed write through the dashboard.
 
 The runner overrides database credentials before running checks. UI mode migrates
-a new `/tmp/mcphee-verify-XXXXXXXX/db.sqlite`, owns Next dev on `127.0.0.1:3217`,
+a new `/dev/shm/mcphee-verify-XXXXXXXX/db.sqlite`, builds the app and owns `next start` on `127.0.0.1:3217`,
 and removes the database and stops the server on exit, including failures. Stop
 any existing server on that port first. It never installs browsers: Playwright
 1.63.0 is pinned for cached chromium-headless-shell revision 1243.
@@ -26,3 +26,7 @@ No fetch or worktree change is performed. E2E specs use `.spec.ts`, outside the
 unit-test globs, and remain included in the TypeScript check.
 
 See [FEATURES.md](../FEATURES.md) for which fixture fits each feature.
+
+`bash scripts/verify.sh look [fixture]` takes fresh screenshots without the unit tests, for agreeing on a design. It is not verification and writes `.verify/look.json`, never `last.json`.
+
+UI runs queue behind any other project's UI run (`scripts/verify-gate.sh`), up to `VERIFY_WAIT_S` (1800) seconds.

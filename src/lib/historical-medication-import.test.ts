@@ -19,7 +19,7 @@ import {
 const ts = (time: string) => Date.parse(`2026-10-06T${time}:00+08:00`);
 
 async function openFixture(prefix: string) {
-  const path = `/tmp/mcphee-historical-import-${prefix}-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const path = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-historical-import-${prefix}-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   const client = createClient({ url: `file:${path}` });
   await client.batch([
     "CREATE TABLE households (id TEXT PRIMARY KEY, invite_code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)",

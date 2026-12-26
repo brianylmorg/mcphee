@@ -8,8 +8,10 @@ export default defineConfig({
   testDir: "./e2e",
   workers: 1,
   retries: 0,
-  timeout: 30_000,
-  expect: { timeout: 10_000 },
+  // Ceilings, not targets: a passing run never waits this long. Tighter ones (30 s / 10 s)
+  // failed healthy tests whenever another session kept the box busy.
+  timeout: 90_000,
+  expect: { timeout: 30_000 },
   outputDir: ".verify/playwright",
   reporter: [["list"], ["json", { outputFile: ".verify/playwright/results.json" }]],
   use: {

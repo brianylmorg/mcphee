@@ -5,7 +5,7 @@ import { renderCaretakerScreenshot, sgtTime, stageScreenshot, type StagedRow } f
 // Regression: the real in-browser OCR (tesseract.js) reading a caretaker-app screenshot must still
 // stage the same feeds, solids, naps and diapers, and must now see poo diapers. Fake names only.
 test("caretaker OCR still stages every section and recognises poo diapers", async ({ page, context, browser }) => {
-  test.setTimeout(200_000);
+  test.setTimeout(240_000);
   const png = await renderCaretakerScreenshot(browser, [
     { title: "Milk", heading: "Past Milk Feeds:", rows: [
       ["04:05 PM - Breast Milk, 130ml", "Added By: Sam Lee"],

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const file = '.verify/last.json';
+const file = process.env.VERIFY_REPORT || '.verify/last.json';
 const now = () => new Date(Date.now() + 8 * 3_600_000).toISOString().replace('Z', '+08:00');
 const [command, ...args] = process.argv.slice(2);
 if (command === 'start') {

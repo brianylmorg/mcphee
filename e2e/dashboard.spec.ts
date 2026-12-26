@@ -5,9 +5,6 @@ import { fixtureNames, seedFixture, setFixtureCookies } from "./fixtures";
 
 for (const name of fixtureNames) {
   test(name, async ({ page, context }) => {
-    // The first fixture also pays for a cold webpack dashboard/API compilation.
-    if (name === "fresh-day") test.setTimeout(60_000);
-    if (name === "asleep-blips") test.setTimeout(90_000);
     const url = process.env.TURSO_DATABASE_URL;
     if (!url?.startsWith("file:")) throw new Error("Run bash scripts/verify.sh ui to create an isolated file database.");
     const client = createClient({ url, authToken: "" });

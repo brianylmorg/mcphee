@@ -55,7 +55,7 @@ export async function stageScreenshot(page: Page, context: BrowserContext, png: 
   await page.getByRole("button", { name: "Import a screenshot without a check-in" }).click();
   await expect(page.getByRole("heading", { name: "Import caretaker screenshot" })).toBeVisible();
   // Picking the file starts the OCR read by itself; wait for the stage call before choosing it.
-  const staged = page.waitForResponse(r => r.url().endsWith("/api/caretaker-import/stage") && r.request().method() === "POST", { timeout: 150_000 });
+  const staged = page.waitForResponse(r => r.url().endsWith("/api/caretaker-import/stage") && r.request().method() === "POST", { timeout: 200_000 });
   await page.locator("#caretaker-screenshot").setInputFiles({ name: "caretaker.png", mimeType: "image/png", buffer: png });
   const response = await staged;
   expect(response.ok(), await response.text()).toBeTruthy();

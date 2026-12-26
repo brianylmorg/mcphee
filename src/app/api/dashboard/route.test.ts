@@ -42,7 +42,7 @@ async function openDb(t: TestContext, opts: { migrate?: boolean } = {}) {
     token: process.env.TURSO_AUTH_TOKEN,
     key: process.env.MIGRATION_KEY,
   };
-  const path = `/tmp/mcphee-dashboard-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const path = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-dashboard-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${path}`;
   delete process.env.TURSO_AUTH_TOKEN;
   process.env.MIGRATION_KEY = "test-key";

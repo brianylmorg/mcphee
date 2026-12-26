@@ -20,6 +20,8 @@ export const securityHeaders = [
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client"],
   poweredByHeader: false,
+  // Only scripts/verify.sh sets this, right after its own typecheck step. Vercel still checks types.
+  typescript: { ignoreBuildErrors: process.env.MCPHEE_VERIFY_TYPES_DONE === "1" },
   // Lets an installed app know which release it is running (see AppUpdateWatcher).
   env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   turbopack: {

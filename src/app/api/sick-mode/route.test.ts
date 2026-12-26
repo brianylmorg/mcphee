@@ -75,7 +75,7 @@ function medicationIdForTestRequest(
 test("sick-mode API is fail-closed, scoped, repeat-migratable, and preserves frozen clinical snapshots", async () => {
   const originalNow = Date.now;
   Date.now = () => FIXED_NOW;
-  const dbPath = `/tmp/mcphee-sick-mode-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-sick-mode-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: process.env.TURSO_DATABASE_URL });
@@ -397,7 +397,7 @@ test("sick-mode API is fail-closed, scoped, repeat-migratable, and preserves fro
 test("updateStart moves an active episode's start within its guards and refreshes the baseline only across Singapore days", async () => {
   const originalNow = Date.now;
   Date.now = () => FIXED_NOW;
-  const dbPath = `/tmp/mcphee-sick-mode-update-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-sick-mode-update-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: process.env.TURSO_DATABASE_URL });
@@ -599,7 +599,7 @@ test("updateStart moves an active episode's start within its guards and refreshe
 test("resume reopens the same ended episode continuously without rewriting its clinical records", async () => {
   const originalNow = Date.now;
   Date.now = () => FIXED_NOW;
-  const dbPath = `/tmp/mcphee-sick-mode-resume-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-sick-mode-resume-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: process.env.TURSO_DATABASE_URL });
@@ -816,7 +816,7 @@ test("resume reopens the same ended episode continuously without rewriting its c
 test("summary reads only the episode's days but still finds older latest readouts", async () => {
   const originalNow = Date.now;
   Date.now = () => FIXED_NOW;
-  const dbPath = `/tmp/mcphee-sick-window-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
+  const dbPath = `${process.env.MCPHEE_TEST_DB_DIR ?? "/tmp"}/mcphee-sick-window-${process.pid}-${Math.random().toString(36).slice(2)}.db`;
   process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
   delete process.env.TURSO_AUTH_TOKEN;
   const client = createClient({ url: process.env.TURSO_DATABASE_URL });
