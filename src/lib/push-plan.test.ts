@@ -129,3 +129,27 @@ test("pushes based on times before a pending childcare log are held", () => {
   assert.deepEqual(planPushes(input({ napHint: hint(), awakeSince: at("08:00"), childcareLogPendingSince: pending })), []);
   assert.equal(planPushes(input({ napHint: hint(), awakeSince: at("09:10"), childcareLogPendingSince: pending })).length, 1);
 });
+
+test("set-times medicines push at each time with that time's dose, and not overnight", () => {
+  const neb = med({
+    name: "Nebuliser",
+    minIntervalHours: null,
+    createdAt: at("07:00"),
+    scheduleTimes: [
+      { time: "08:00", dose: "Atrovent 1 ml + Pulmicort 1 ampoule" },
+      { time: "12:00", dose: "Atrovent 1 ml + saline 2 ml" },
+      { time: "16:00", dose: "Atrovent 1 ml + saline 2 ml" },
+      { time: "20:00", dose: "Atrovent 1 ml + Pulmicort 1 ampoule" },
+    ],
+    latestDose: { id: "d1", givenAt: at("08:05"), givenBy: "Alex" },
+  });
+  assert.deepEqual(planPushes(input({ now: at("11:59"), medications: [neb] })), []);
+  const [due] = planPushes(input({ now: at("12:00"), medications: [neb] }));
+  assert.equal(due.title, "Nebuliser due");
+  assert.equal(due.body, "12:00: Atrovent 1 ml + saline 2 ml. Last given at 08:05 by Alex.");
+  assert.equal(due.key, `med:m1:at:${at("12:00")}:due`);
+  const [late] = planPushes(input({ now: at("12:31"), medications: [neb] }));
+  assert.equal(late.title, "Nebuliser overdue");
+  const night = { ...neb, latestDose: { id: "d4", givenAt: at("20:05"), givenBy: "Alex" } };
+  assert.deepEqual(planPushes(input({ now: at("23:30"), medications: [night] })), []);
+});

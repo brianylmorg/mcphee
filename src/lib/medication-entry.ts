@@ -5,11 +5,15 @@ export type MedicationPrescriptionDraftInput = {
   asNeeded: boolean;
   minIntervalHours: string;
   maxIntervalHours: string;
+  /** Set times with their own doses; null/absent for as-needed or every-N-hours. */
+  scheduleTimes?: ScheduleSlot[] | null;
 };
 
 export type IdentifiedMedicationPrescriptionDraftInput = MedicationPrescriptionDraftInput & {
   requestId: string;
 };
+
+import { scheduleDoseSummary, scheduleTimesValidationError, sortSlots, type ScheduleSlot } from "./medication-schedule";
 
 const MIN_INTERVAL_HOURS = 1 / 60;
 const MAX_INTERVAL_HOURS = 168;
@@ -17,7 +21,7 @@ const MAX_INTERVAL_HOURS = 168;
 type MedicationScheduleDraft = Pick<
   MedicationPrescriptionDraftInput,
   "asNeeded" | "minIntervalHours" | "maxIntervalHours"
->;
+> & Pick<Partial<MedicationPrescriptionDraftInput>, "scheduleTimes">;
 
 function draftIntervalHours(value: string): number | null | undefined {
   if (!value.trim()) return null;
@@ -30,6 +34,7 @@ function draftIntervalHours(value: string): number | null | undefined {
  * A scheduled medication needs an interval; PRN intervals remain optional.
  */
 export function medicationScheduleValidationError(draft: MedicationScheduleDraft): string | null {
+  if (draft.scheduleTimes != null) return scheduleTimesValidationError(draft.scheduleTimes);
   const minIntervalHours = draftIntervalHours(draft.minIntervalHours);
   const maxIntervalHours = draftIntervalHours(draft.maxIntervalHours);
 
@@ -50,6 +55,26 @@ export function medicationScheduleValidationError(draft: MedicationScheduleDraft
     return "Latest interval cannot be earlier than every interval.";
   }
   return null;
+}
+
+function numericOrUndefined(value: string): number | undefined {
+  if (!value.trim()) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/** The schedule and dose fields of an addMedication/updateMedication request. */
+export function medicationSchedulePayload(draft: MedicationPrescriptionDraftInput): Record<string, unknown> {
+  if (draft.scheduleTimes != null) {
+    const slots = sortSlots(draft.scheduleTimes.map((slot) => ({ time: slot.time, dose: slot.dose.trim() })));
+    return { doseText: scheduleDoseSummary(slots), asNeeded: false, scheduleTimes: slots };
+  }
+  return {
+    doseText: draft.doseText.trim(),
+    asNeeded: draft.asNeeded,
+    minIntervalHours: numericOrUndefined(draft.minIntervalHours),
+    maxIntervalHours: numericOrUndefined(draft.maxIntervalHours),
+  };
 }
 
 export function identifyMedicationPrescriptionDraft(

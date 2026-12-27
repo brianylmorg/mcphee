@@ -1,4 +1,5 @@
 import { formatElapsedDuration } from "./elapsed-time";
+import { nextScheduledDose, type ScheduleSlot } from "./medication-schedule";
 import { formatTime } from "./utils";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -9,6 +10,8 @@ export type SummaryMedication = {
   name: string;
   asNeeded: boolean;
   minIntervalHours: number | null;
+  scheduleTimes?: readonly ScheduleSlot[] | null;
+  createdAt?: number;
   latestDose: { givenAt: number } | null;
 };
 
@@ -30,6 +33,11 @@ export function medicationSummary(medications: readonly SummaryMedication[], now
 
   let soonest: { name: string; dueAt: number | null } | null = null;
   for (const med of medications) {
+    if (med.scheduleTimes?.length) {
+      const next = nextScheduledDose(med.scheduleTimes, med.latestDose?.givenAt ?? null, med.createdAt ?? 0, now);
+      if (next && (!soonest || next.dueAt < (soonest.dueAt ?? -Infinity))) soonest = { name: med.name, dueAt: next.dueAt };
+      continue;
+    }
     if (med.asNeeded || med.minIntervalHours == null) continue;
     const dueAt = med.latestDose ? med.latestDose.givenAt + med.minIntervalHours * HOUR_MS : null;
     // A scheduled medicine with no dose logged yet is due now.

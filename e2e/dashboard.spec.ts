@@ -101,6 +101,22 @@ for (const name of fixtureNames) {
         await removeButton.click();
         await expect(health.getByRole("button", { name: "Log Ibuprofen", exact: true })).toHaveCount(0);
         await expect(health.locator("details.health-medications-disclosure")).toContainText("4 medicines");
+        // Set times: each time carries its own dose (nebuliser that alternates Pulmicort and saline).
+        await health.getByRole("button", { name: "Add medication prescription" }).click();
+        const rx = page.locator("dialog[aria-labelledby='medication-prescription-title']");
+        await rx.getByLabel("Medication name").fill("Nebuliser");
+        await rx.getByLabel("As needed").uncheck();
+        await rx.getByLabel("At set times, each with its own dose").check();
+        await expect(rx.getByLabel("Prescribed dose")).toHaveCount(0);
+        await rx.getByLabel("Time 1", { exact: true }).fill("08:00");
+        await rx.getByLabel("Dose at time 1").fill("Atrovent 1 ml + Pulmicort 1 ampoule");
+        await rx.getByRole("button", { name: "Add time" }).click();
+        await expect(rx.getByLabel("Time 2", { exact: true })).toHaveValue("12:00");
+        await rx.getByLabel("Dose at time 2").fill("Atrovent 1 ml + saline 2 ml");
+        await page.screenshot({ path: ".verify/shots/medication-set-times.png" });
+        await rx.getByRole("button", { name: "Save medication" }).click();
+        await expect(rx).toBeHidden();
+        await expect(health).toContainText(/2× daily · next (08|12):00/);
       } else if (name === "childcare-checked-in") {
         const status = page.getByRole("button", { name: "Childcare status: in childcare" });
         await expect(status).toBeVisible();

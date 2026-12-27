@@ -41,7 +41,8 @@ export const SICK_MODE_SCHEMA_STATEMENTS = [
     updated_at INTEGER NOT NULL,
     revision INTEGER NOT NULL DEFAULT 1,
     removed_at INTEGER,
-    removed_by TEXT
+    removed_by TEXT,
+    schedule_times TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS sick_mode_doses (
     id TEXT PRIMARY KEY,
@@ -68,10 +69,12 @@ export const SICK_MODE_SCHEMA_STATEMENTS = [
 
 type SchemaExecutor = Pick<Client, "execute">;
 
-/** Added 27 Dec 2026: a removed medication leaves the health card but keeps its doses. */
+/** Added 27 Dec 2026: soft removal (removed_at/by) and set-times schedules (schedule_times). */
 const MEDICATION_ADDITIVE_COLUMNS = {
   removed_at: "INTEGER",
   removed_by: "TEXT",
+  // Added 27 Dec 2026: JSON [{time:"HH:MM",dose}] for set-times medicines; NULL otherwise.
+  schedule_times: "TEXT",
 } as const;
 
 export async function applySickModeSchema(db: SchemaExecutor): Promise<void> {

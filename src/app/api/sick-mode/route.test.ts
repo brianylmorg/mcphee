@@ -373,6 +373,32 @@ test("sick-mode API is fail-closed, scoped, repeat-migratable, and preserves fro
     assert.equal(milkHistory.days.find((entry: { date: string }) => entry.date === "2026-10-05").isSickDay, true);
     assert.equal(milkHistory.days.find((entry: { date: string }) => entry.date === "2026-10-02").isSickDay, false);
 
+    // A set-times medicine stores its times with their own doses and no interval.
+    const slots = [
+      { time: "20:00", dose: "Atrovent 1 ml + Pulmicort 1 ampoule" },
+      { time: "08:00", dose: "Atrovent 1 ml + Pulmicort 1 ampoule" },
+      { time: "12:00", dose: "Atrovent 1 ml + saline 2 ml" },
+    ];
+    const badTimes = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "neb-bad", name: "Nebuliser", doseText: "x", asNeeded: false, scheduleTimes: [{ time: "8am", dose: "x" }] });
+    assert.equal(badTimes.status, 400);
+    const neb = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "neb-1", name: "Nebuliser", doseText: "Atrovent", asNeeded: true, minIntervalHours: 4, scheduleTimes: slots });
+    assert.equal(neb.status, 200);
+    const nebId = (await neb.json()).id;
+    const nebRetry = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "neb-1", name: "Nebuliser", doseText: "Atrovent", asNeeded: true, minIntervalHours: 4, scheduleTimes: slots });
+    assert.equal((await nebRetry.json()).idempotent, true);
+    const nebRow = (await client.execute({ sql: "SELECT as_needed, min_interval_minutes, schedule_times FROM sick_mode_medications WHERE id = ?", args: [nebId] })).rows[0];
+    assert.equal(Number(nebRow.as_needed), 0);
+    assert.equal(nebRow.min_interval_minutes, null);
+    assert.deepEqual(JSON.parse(String(nebRow.schedule_times)).map((slot: { time: string }) => slot.time), ["08:00", "12:00", "20:00"]);
+    const nebData = await (await GET(request("/api/sick-mode?babyId=baby-1"))).json();
+    const nebMed = nebData.medications.find((medication: { id: string }) => medication.id === nebId);
+    assert.equal(nebMed.scheduleTimes[1].dose, "Atrovent 1 ml + saline 2 ml");
+    const nebToInterval = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: nebId, name: "Nebuliser", doseText: "1 ml", asNeeded: false, minIntervalHours: 4, expectedRevision: 1 });
+    assert.equal(nebToInterval.status, 200);
+    assert.equal((await client.execute({ sql: "SELECT schedule_times FROM sick_mode_medications WHERE id = ?", args: [nebId] })).rows[0].schedule_times, null, "switching back to an interval clears the set times");
+    const nebGone = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: nebId, expectedRevision: 2 });
+    assert.equal(nebGone.status, 200);
+
     // Removing a medication hides it from the card but keeps its logged doses.
     const removable = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "removable-med", name: "Ibuprofen", doseText: "2ml", asNeeded: true });
     const removableId = (await removable.json()).id;

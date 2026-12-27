@@ -7,6 +7,7 @@ import { purgeExpiredCaretakerImports } from "@/db/caretaker-import-schema";
 import { isChildcareModeSchemaReady } from "@/db/childcare-mode-schema";
 import { isSickModeSchemaReady } from "@/db/sick-mode-schema";
 import { episodeOverlapsSgtDate } from "@/lib/sick-mode";
+import { parseScheduleTimes } from "@/lib/medication-schedule";
 import {
   ageWakeWindowGuide,
   calculateNapZones,
@@ -99,6 +100,7 @@ async function householdPushState(db: Client, householdId: string, now: number) 
     if (active) {
       const meds = await db.execute({
         sql: `SELECT m.id, m.name, m.dose_text, m.as_needed, m.min_interval_minutes, m.max_interval_minutes,
+                     m.schedule_times, m.created_at,
                      d.id AS dose_id, d.given_at, d.given_by
               FROM sick_mode_medications m
               LEFT JOIN sick_mode_doses d ON d.id = (
@@ -116,6 +118,8 @@ async function householdPushState(db: Client, householdId: string, now: number) 
         asNeeded: Number(row.as_needed) === 1,
         minIntervalHours: row.min_interval_minutes == null ? null : Number(row.min_interval_minutes) / 60,
         maxIntervalHours: row.max_interval_minutes == null ? null : Number(row.max_interval_minutes) / 60,
+        scheduleTimes: parseScheduleTimes(row.schedule_times),
+        createdAt: Number(row.created_at),
         latestDose: row.dose_id == null ? null : {
           id: String(row.dose_id),
           givenAt: Number(row.given_at),

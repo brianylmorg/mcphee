@@ -7,6 +7,7 @@ import { isSickModeSchemaReady } from "@/db/sick-mode-schema";
 import { requireBabyInHousehold, userNameForHousehold } from "@/lib/db/household";
 import { bottleVolumes, parseActivityDetails, sgtDateKey } from "@/lib/milk-volumes";
 import { medicationScheduleValidationError } from "@/lib/medication-entry";
+import { parseScheduleTimes, scheduleTimesValidationError, sortSlots, type ScheduleSlot } from "@/lib/medication-schedule";
 import {
   buildBaselinePreview,
   episodeOverlapsSgtDate,
@@ -93,6 +94,20 @@ function optionalIntervalHours(body: Record<string, unknown>, key: string): numb
   return Math.round(value * 100) / 100;
 }
 
+/** Set-times slots from the request; null when the medicine has no set times. */
+function optionalScheduleTimes(body: Record<string, unknown>): ScheduleSlot[] | null {
+  const raw = body.scheduleTimes;
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) throw new SickModeApiError(400, "scheduleTimes must be a list");
+  const slots = raw.map((item) => {
+    const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    return { time: typeof row.time === "string" ? row.time : "", dose: typeof row.dose === "string" ? row.dose.trim() : "" };
+  });
+  const error = scheduleTimesValidationError(slots);
+  if (error) throw new SickModeApiError(400, error);
+  return sortSlots(slots);
+}
+
 function asBoolean(body: Record<string, unknown>, key: string): boolean {
   if (typeof body[key] !== "boolean") throw new SickModeApiError(400, `${key} must be true or false`);
   return body[key] as boolean;
@@ -118,8 +133,10 @@ function isSameMedicationRequest(
   asNeeded: boolean,
   minMinutes: number | null,
   maxMinutes: number | null,
+  scheduleJson: string | null,
 ): boolean {
-  return String(row.episode_id) === episodeId
+  return (row.schedule_times == null ? null : String(row.schedule_times)) === scheduleJson
+    && String(row.episode_id) === episodeId
     && String(row.name) === name
     && String(row.dose_text) === doseText
     && Number(row.as_needed) === (asNeeded ? 1 : 0)
@@ -277,6 +294,7 @@ async function loadMedications(db: Executor, episodeId: string): Promise<SickMed
       asNeeded: Number(row.as_needed) === 1,
       minIntervalHours: row.min_interval_minutes == null ? null : Number(row.min_interval_minutes) / 60,
       maxIntervalHours: row.max_interval_minutes == null ? null : Number(row.max_interval_minutes) / 60,
+      scheduleTimes: parseScheduleTimes(row.schedule_times),
       createdAt: Number(row.created_at),
       createdBy: row.created_by == null ? null : String(row.created_by),
       revision: Number(row.revision),
@@ -757,13 +775,16 @@ export async function POST(request: NextRequest) {
         if (episode.ended_at != null) throw new SickModeApiError(409, "Medication setup cannot be changed after sick mode ends");
         const name = boundedText(body, "name");
         const doseText = boundedText(body, "doseText");
-        const asNeeded = asBoolean(body, "asNeeded");
-        const minIntervalHours = optionalIntervalHours(body, "minIntervalHours");
-        const maxIntervalHours = optionalIntervalHours(body, "maxIntervalHours");
+        const scheduleTimes = optionalScheduleTimes(body);
+        const scheduleJson = scheduleTimes ? JSON.stringify(scheduleTimes) : null;
+        // A set-times medicine is scheduled by its times alone: never as-needed, no intervals.
+        const asNeeded = scheduleTimes ? false : asBoolean(body, "asNeeded");
+        const minIntervalHours = scheduleTimes ? null : optionalIntervalHours(body, "minIntervalHours");
+        const maxIntervalHours = scheduleTimes ? null : optionalIntervalHours(body, "maxIntervalHours");
         if (minIntervalHours != null && maxIntervalHours != null && minIntervalHours > maxIntervalHours) {
           throw new SickModeApiError(400, "minIntervalHours cannot exceed maxIntervalHours");
         }
-        const scheduleError = medicationScheduleValidationError({
+        const scheduleError = scheduleTimes ? null : medicationScheduleValidationError({
           asNeeded,
           minIntervalHours: minIntervalHours == null ? "" : String(minIntervalHours),
           maxIntervalHours: maxIntervalHours == null ? "" : String(maxIntervalHours),
@@ -779,7 +800,7 @@ export async function POST(request: NextRequest) {
           });
           if (existing.rows[0]) {
             if (!isSameMedicationRequest(
-              existing.rows[0], episodeId, name, doseText, asNeeded, minMinutes, maxMinutes,
+              existing.rows[0], episodeId, name, doseText, asNeeded, minMinutes, maxMinutes, scheduleJson,
             )) {
               throw new SickModeApiError(
                 409,
@@ -793,9 +814,9 @@ export async function POST(request: NextRequest) {
             await executor.execute({
               sql: `INSERT INTO sick_mode_medications
                     (id, episode_id, name, dose_text, as_needed, min_interval_minutes,
-                     max_interval_minutes, created_at, created_by, updated_at, revision)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-              args: [medicationId, episodeId, name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, now, createdBy, now],
+                     max_interval_minutes, schedule_times, created_at, created_by, updated_at, revision)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+              args: [medicationId, episodeId, name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, now, createdBy, now],
             });
             result = { ok: true, id: medicationId, episodeId };
           }
@@ -807,9 +828,9 @@ export async function POST(request: NextRequest) {
           if (!Number.isInteger(revision) || revision < 1) throw new SickModeApiError(400, "expectedRevision is required");
           const update = await executor.execute({
             sql: `UPDATE sick_mode_medications SET name = ?, dose_text = ?, as_needed = ?,
-                  min_interval_minutes = ?, max_interval_minutes = ?, updated_at = ?, revision = revision + 1
+                  min_interval_minutes = ?, max_interval_minutes = ?, schedule_times = ?, updated_at = ?, revision = revision + 1
                   WHERE id = ? AND revision = ? AND removed_at IS NULL`,
-            args: [name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, now, medicationId, revision],
+            args: [name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, now, medicationId, revision],
           });
           if ((update.rowsAffected ?? 0) !== 1) {
             throw new SickModeApiError(409, "Medication changed on another device", "STALE_MEDICATION");

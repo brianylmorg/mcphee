@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Pill, X } from "lucide-react";
 import type { SickMedication } from "@/lib/sick-mode";
+import { nextScheduledDose, scheduleTimesLabel } from "@/lib/medication-schedule";
 import { formatElapsedSince } from "@/lib/elapsed-time";
 import { formatTime } from "@/lib/utils";
 import { mutateSickMode, parseSgtDateTime, sgtDateTimeInput } from "@/lib/sick-mode-client";
@@ -41,7 +42,15 @@ export function isMedicationLogDirty({
 }
 
 /** The dose already entered with the prescription, offered as the starting amount. */
-export function defaultDoseFor(medication: Pick<SickMedication, "doseText"> | null | undefined): string {
+export function defaultDoseFor(
+  medication: Pick<SickMedication, "doseText"> & Partial<Pick<SickMedication, "scheduleTimes" | "createdAt" | "latestDose">> | null | undefined,
+  now = Date.now(),
+): string {
+  // A set-times medicine starts from the dose of the time that is due.
+  if (medication?.scheduleTimes?.length) {
+    const next = nextScheduledDose(medication.scheduleTimes, medication.latestDose?.givenAt ?? null, medication.createdAt ?? 0, now);
+    if (next) return next.dose;
+  }
   return medication?.doseText?.trim() ?? "";
 }
 
@@ -143,7 +152,7 @@ export default function MedicationLogModal({ babyId, episodeId, episodeStartedAt
               {medications.map(medication => <option key={medication.id} value={medication.id}>{medication.name}{medication.asNeeded ? " · As needed" : ""}</option>)}
             </select>
           </label>
-          {selected && <div className="rounded-lg bg-surface-muted p-3 text-xs leading-relaxed"><p>Entered prescription: <span className="font-semibold">{selected.doseText}</span>{selected.asNeeded ? " · As needed" : ""}</p><p className="mt-1 text-muted">{selected.latestDose ? `Last given ${formatTime(selected.latestDose.givenAt)} · ${formatElapsedSince(selected.latestDose.givenAt)}` : "No doses logged"}</p></div>}
+          {selected && <div className="rounded-lg bg-surface-muted p-3 text-xs leading-relaxed"><p>{selected.scheduleTimes?.length ? <>Set times: <span className="font-semibold tabular-nums">{scheduleTimesLabel(selected.scheduleTimes)}</span></> : <>Entered prescription: <span className="font-semibold">{selected.doseText}</span>{selected.asNeeded ? " · As needed" : ""}</>}</p><p className="mt-1 text-muted">{selected.latestDose ? `Last given ${formatTime(selected.latestDose.givenAt)} · ${formatElapsedSince(selected.latestDose.givenAt)}` : "No doses logged"}</p></div>}
           <label className="block text-sm font-medium">Amount given
             {selected && doseText.trim() !== "" && doseText.trim() === defaultDoseFor(selected) && <span className="mt-0.5 block text-xs font-normal text-muted">Pre-filled from the prescription. Change it if you gave a different amount.</span>}
             <input required maxLength={120} value={doseText} disabled={busy || isStale} onChange={event => { doseEdited.current = true; setDoseText(event.target.value); }} placeholder="Amount and unit, e.g. 3.5 ml" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm" />

@@ -1,3 +1,4 @@
+import type { ScheduleSlot } from "@/lib/medication-schedule";
 import { bottleVolumes, parseActivityDetails, sgtDateKey } from "@/lib/milk-volumes";
 
 export const SGT_DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +57,8 @@ export type SickMedication = {
   asNeeded: boolean;
   minIntervalHours: number | null;
   maxIntervalHours: number | null;
+  /** Set-times schedule (each time with its own dose); null for as-needed or every-N-hours medicines. */
+  scheduleTimes?: ScheduleSlot[] | null;
   createdAt: number;
   createdBy: string | null;
   revision: number;

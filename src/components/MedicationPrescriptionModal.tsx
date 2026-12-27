@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Pill, Plus, X } from "lucide-react";
 import {
   identifyMedicationPrescriptionDraft,
+  medicationSchedulePayload,
   medicationScheduleValidationError,
   type IdentifiedMedicationPrescriptionDraftInput,
   type MedicationPrescriptionDraftInput,
 } from "@/lib/medication-entry";
 import { mutateSickMode } from "@/lib/sick-mode-client";
+import MedicationTimesFields, { disableScheduleTimes, enableScheduleTimes } from "@/components/MedicationTimesFields";
 
 type MedicationDraft = IdentifiedMedicationPrescriptionDraftInput & { key: string };
 
@@ -59,10 +61,7 @@ export function buildMedicationPrescriptionAddPayload({
     episodeId,
     requestId: draft.requestId,
     name: draft.name.trim(),
-    doseText: draft.doseText.trim(),
-    asNeeded: draft.asNeeded,
-    minIntervalHours: numericOrUndefined(draft.minIntervalHours),
-    maxIntervalHours: numericOrUndefined(draft.maxIntervalHours),
+    ...medicationSchedulePayload(draft),
   };
 }
 
@@ -94,6 +93,7 @@ function MedicationFields({
   disabled?: boolean;
 }) {
   const scheduled = !draft.asNeeded;
+  const setTimes = draft.scheduleTimes != null;
   const scheduleError = medicationScheduleValidationError(draft);
   return (
     <div className="rounded-lg border border-border bg-surface p-3">
@@ -116,7 +116,7 @@ function MedicationFields({
           </button>
         )}
       </div>
-      <label className="mt-3 block text-xs font-medium text-warm-brown-light">
+      {!setTimes && <label className="mt-3 block text-xs font-medium text-warm-brown-light">
         Prescribed dose
         <input
           disabled={disabled}
@@ -125,12 +125,16 @@ function MedicationFields({
           placeholder="e.g. 3.5 ml"
           className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-warm-brown outline-none focus:border-accent-strong disabled:opacity-60"
         />
-      </label>
+      </label>}
       <label className="mt-3 flex min-h-9 items-center gap-2 text-sm text-warm-brown">
-        <input disabled={disabled} type="checkbox" checked={draft.asNeeded} onChange={(event) => onChange({ ...draft, asNeeded: event.target.checked })} className="h-5 w-5 rounded border-border text-terracotta-dark disabled:opacity-60" />
+        <input disabled={disabled} type="checkbox" checked={draft.asNeeded} onChange={(event) => onChange(event.target.checked ? { ...disableScheduleTimes(draft), asNeeded: true } : { ...draft, asNeeded: false })} className="h-5 w-5 rounded border-border text-terracotta-dark disabled:opacity-60" />
         As needed
       </label>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      {!draft.asNeeded && <label className="flex min-h-9 items-center gap-2 text-sm text-warm-brown">
+        <input disabled={disabled} type="checkbox" checked={setTimes} onChange={(event) => onChange(event.target.checked ? enableScheduleTimes(draft) : disableScheduleTimes(draft))} className="h-5 w-5 rounded border-border text-terracotta-dark disabled:opacity-60" />
+        At set times, each with its own dose
+      </label>}
+      {setTimes ? <MedicationTimesFields draft={draft} onChange={onChange} disabled={disabled} /> : <div className="mt-3 grid grid-cols-2 gap-2">
         <label className="text-xs font-medium text-warm-brown-light">
           {scheduled ? "Every (hours)" : "Earliest interval (hours, optional)"}
           <input disabled={disabled} type="number" required={scheduled} min={MIN_INTERVAL_HOURS} max={MAX_INTERVAL_HOURS} step="any" inputMode="decimal" value={draft.minIntervalHours} onChange={(event) => onChange({ ...draft, minIntervalHours: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong disabled:opacity-60" />
@@ -139,7 +143,7 @@ function MedicationFields({
           Latest interval (hours, optional)
           <input disabled={disabled} type="number" min={MIN_INTERVAL_HOURS} max={MAX_INTERVAL_HOURS} step="any" inputMode="decimal" value={draft.maxIntervalHours} onChange={(event) => onChange({ ...draft, maxIntervalHours: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong disabled:opacity-60" />
         </label>
-      </div>
+      </div>}
       {scheduleError && <p role="alert" className="mt-1 text-xs leading-snug text-danger">{scheduleError}</p>}
       <datalist id={`medication-prescription-suggestions-${draft.key}`}>
         {suggestions.map((name) => <option key={name} value={name} />)}

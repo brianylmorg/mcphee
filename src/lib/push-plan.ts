@@ -1,5 +1,6 @@
 import { MILK_DUE_FROM_MS, MILK_PAST_FROM_MS, MILK_STALE_FROM_MS } from "./milk-hint";
 import type { NapHint } from "./sleep-windows";
+import { nextScheduledDose, type ScheduleSlot } from "./medication-schedule";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -22,6 +23,9 @@ export type PushMedication = {
   asNeeded: boolean;
   minIntervalHours: number | null;
   maxIntervalHours: number | null;
+  /** Set-times schedule; pushes follow its times instead of an interval. */
+  scheduleTimes?: readonly ScheduleSlot[] | null;
+  createdAt?: number;
   latestDose: { id: string; givenAt: number; givenBy: string | null } | null;
 };
 
@@ -115,6 +119,24 @@ function feedPush(input: PushPlanInput): PlannedPush | null {
 function medicationPushes(input: PushPlanInput): PlannedPush[] {
   const pushes: PlannedPush[] = [];
   for (const med of input.medications) {
+    if (med.scheduleTimes?.length) {
+      // Set times push at each time and again if still not given 30 min later; none between times once given.
+      const next = nextScheduledDose(med.scheduleTimes, med.latestDose?.givenAt ?? null, med.createdAt ?? 0, input.now);
+      if (!next) continue;
+      const lateAt = next.dueAt + MED_LATE_AFTER_MS;
+      if (input.now < next.dueAt || input.now - lateAt > MED_STALE_AFTER_MS) continue;
+      const late = input.now >= lateAt;
+      const dose = med.latestDose;
+      const last = dose ? `Last given at ${sgtClock(dose.givenAt)}${dose.givenBy ? ` by ${dose.givenBy}` : ""}.` : "No dose logged yet.";
+      pushes.push({
+        key: `med:${med.id}:at:${next.dueAt}:${late ? "late" : "due"}`,
+        tag: `med:${med.id}`,
+        title: late ? `${med.name} overdue` : `${med.name} due`,
+        body: `${next.time}: ${next.dose}. ${late ? `Due since ${sgtClock(next.dueAt)}. ` : ""}${last}`,
+        url: "/dashboard",
+      });
+      continue;
+    }
     // As-needed medicines never push: B decided (22 Nov 2026) a "can give again" nudge is not wanted.
     if (med.asNeeded || med.minIntervalHours == null || !med.latestDose) continue;
     const dose = med.latestDose;
