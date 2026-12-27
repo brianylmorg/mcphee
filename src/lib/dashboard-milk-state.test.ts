@@ -142,6 +142,26 @@ test("sick feeds never enter either pre-sickness or normal same-time references"
   assert.equal(normal.medianMl, 250);
 });
 
+test("a baseline built from sick days uses those days for the same-time median", () => {
+  const history = [
+    historyDay("2026-12-20", 300, { isSickDay: true }),
+    historyDay("2026-12-21", 400, { isSickDay: true }),
+    historyDay("2026-12-22", 500, { isSickDay: true }),
+    historyDay("2026-12-23", 900, { isSickDay: true }),
+  ];
+  const reference = sameTimeMilkMedianReference(history, "2026-12-27", {
+    startedAt: Date.parse("2026-12-27T17:49:00+08:00"),
+    baselineSourceDays: [
+      { date: "2026-12-20", totalMl: 770, sick: true },
+      { date: "2026-12-21", totalMl: 860, sick: true },
+      { date: "2026-12-22", totalMl: 900, sick: true },
+    ],
+  });
+  assert.equal(reference.kind, "pre-sickness");
+  assert.deepEqual(reference.days.map((day) => day.date), ["2026-12-20", "2026-12-21", "2026-12-22"]);
+  assert.equal(reference.medianMl, 400);
+});
+
 test("normal mode uses the latest seven completed non-sick SGT days with milk logs", () => {
   const history = [
     historyDay("2026-10-01", 1),

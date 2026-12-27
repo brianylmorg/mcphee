@@ -41,12 +41,12 @@ function isCanonicalSgtDate(date: unknown): date is string {
   return Number.isFinite(timestamp) && sgtDateKey(timestamp) === date;
 }
 
-function isEligibleSameTimeDay(day: SameTimeMilkHistoryDay): boolean {
+function isEligibleSameTimeDay(day: SameTimeMilkHistoryDay, allowSickDay = false): boolean {
   return Number.isFinite(day.totalMl)
     && day.totalMl > 0
     && Number.isFinite(day.asOfNowMl)
     && day.asOfNowMl >= 0
-    && day.isSickDay !== true;
+    && (allowSickDay || day.isSickDay !== true);
 }
 
 /**
@@ -80,14 +80,17 @@ export function sameTimeMilkMedianReference<T extends SameTimeMilkHistoryDay>(
     const windowStart = shiftSgtDate(anchorDate, -7);
     const windowEnd = shiftSgtDate(anchorDate, -1);
     const sourceDates = new Set<string>();
+    // A baseline built from sick days (no well day in the window) saves them with sick: true; they count here too.
+    const sickSourceDates = new Set<string>();
     for (const sourceDay of activeEpisode.baselineSourceDays ?? []) {
       const date = sourceDay?.date;
       if (isCanonicalSgtDate(date) && date >= windowStart && date <= windowEnd) {
         sourceDates.add(date);
+        if (sourceDay.sick === true) sickSourceDates.add(date);
       }
     }
 
-    const days = history.filter((day) => sourceDates.has(day.date) && isEligibleSameTimeDay(day));
+    const days = history.filter((day) => sourceDates.has(day.date) && isEligibleSameTimeDay(day, sickSourceDates.has(day.date)));
     return {
       anchorDate,
       kind: "pre-sickness",
