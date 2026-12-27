@@ -106,7 +106,7 @@ async function householdPushState(db: Client, householdId: string, now: number) 
                 WHERE medication_id = m.id AND deleted_at IS NULL
                 ORDER BY given_at DESC, created_at DESC LIMIT 1
               )
-              WHERE m.episode_id = ?`,
+              WHERE m.episode_id = ? AND m.removed_at IS NULL`,
         args: [active.id],
       });
       medications = meds.rows.map((row) => ({

@@ -183,6 +183,8 @@ export const sickModeMedications = sqliteTable("sick_mode_medications", {
   createdBy: text("created_by"),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   revision: integer("revision").notNull().default(1),
+  removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+  removedBy: text("removed_by"),
 }, (table) => [
   index("idx_sick_mode_medications_episode").on(table.episodeId, table.createdAt, table.id),
 ]);

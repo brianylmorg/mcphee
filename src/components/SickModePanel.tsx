@@ -13,6 +13,7 @@ import {
   type MedicationPrescriptionDraftInput,
 } from "@/lib/medication-entry";
 import type { SickBaselinePreview, SickDiaperSummary, SickDose, SickEpisode, SickMedication, SickModeResponse } from "@/lib/sick-mode";
+import { baselineFromSickDays } from "@/lib/sick-mode";
 import { mutateSickMode, parseSgtDateTime, sgtDateTimeInput } from "@/lib/sick-mode-client";
 
 const MAX_MANUAL_BASELINE_ML = 10_000;
@@ -422,6 +423,23 @@ function DoseHistory({
     }
   };
 
+  const removeMedication = async () => {
+    if (busy || !confirm(`Remove ${medication.name}? It leaves the health card and stops reminders. Doses already logged stay in the diary.`)) return;
+    onBusy(true);
+    try {
+      await mutateSickMode({ action: "removeMedication", babyId, episodeId, medicationId: medication.id, expectedRevision: medicationEditRevision });
+      setEditingMedication(false);
+      await onChanged();
+    } catch (error) {
+      if (isSickModeConflict(error, "STALE_MEDICATION")) {
+        setEditingMedication(false);
+      }
+      await reportError(error);
+    } finally {
+      onBusy(false);
+    }
+  };
+
   const beginMedicationEdit = () => {
     setMedicationDraft({
       key: medication.id,
@@ -447,7 +465,10 @@ function DoseHistory({
       {editingMedication && (
         <div className="rounded-lg bg-cream/60 p-2">
           <MedicationFields draft={medicationDraft} onChange={setMedicationDraft} suggestions={[]} />
-          <button type="button" onClick={updateMedication} disabled={busy || !medicationDraft.name.trim() || !medicationDraft.doseText.trim() || medicationScheduleValidationError(medicationDraft) != null} className="mt-2 min-h-9 rounded-lg bg-terracotta-dark px-4 text-sm font-semibold text-on-accent disabled:opacity-50">Save medication</button>
+          <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={updateMedication} disabled={busy || !medicationDraft.name.trim() || !medicationDraft.doseText.trim() || medicationScheduleValidationError(medicationDraft) != null} className="min-h-9 rounded-lg bg-terracotta-dark px-4 text-sm font-semibold text-on-accent disabled:opacity-50">Save medication</button>
+          <button type="button" onClick={removeMedication} disabled={busy} className="min-h-9 rounded-lg border border-border px-4 text-sm font-semibold text-danger disabled:opacity-50">Remove medication</button>
+          </div>
         </div>
       )}
       {medication.latestDose && medication.minIntervalHours != null && (
@@ -682,7 +703,7 @@ function EpisodeArchive({
             )}
             {selectedId === episode.id && (
               <div className="pb-3 pl-3">
-                <p>Usual daily intake used: {episode.baselineDailyMl} ml · {episode.baselineKind === "manual" ? "manual" : `${episode.baselineAvailableDayCount}/7 logged days`}</p>
+                <p>Usual daily intake used: {episode.baselineDailyMl} ml · {episode.baselineKind === "manual" ? "manual" : `${episode.baselineAvailableDayCount}/7 ${baselineFromSickDays(episode.baselineSourceDays) ? "sick" : "logged"} days`}</p>
                 {loadingId === episode.id && <p className="mt-2">Loading medication history…</p>}
                 {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
                 {selectedData?.archivedEpisode?.id === episode.id && (
@@ -878,7 +899,7 @@ function SickModeStartEditor({
         ) : readyPreview ? (
           <>
             <p className="font-semibold text-warm-brown">Usual daily intake: {effectiveDailyMl != null ? `${effectiveDailyMl} ml` : "Not enough history"}</p>
-            <p className="mt-1">50% full-day threshold: {effectiveDailyMl != null ? `${effectiveDailyMl / 2} ml` : "—"}. Based on {readyPreview.availableDayCount} of 7 completed days before the new start. Unlogged days are not counted as zero.</p>
+            <p className="mt-1">50% full-day threshold: {effectiveDailyMl != null ? `${effectiveDailyMl / 2} ml` : "—"}. {readyPreview.fromSickDays ? `Based on ${readyPreview.availableDayCount} sick days before the new start, because none of the 7 days before it were well days.` : `Based on ${readyPreview.availableDayCount} of 7 completed days before the new start.`} Unlogged days are not counted as zero.</p>
             {readyPreview.requiresIncompleteConfirmation && (
               <label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" checked={confirmIncomplete} onChange={(event) => setConfirmIncomplete(event.target.checked)} className="h-5 w-5 rounded border-border" />Use this incomplete baseline</label>
             )}
@@ -1077,7 +1098,7 @@ export default function SickModePanel({ babyId, data, isStale = false, display =
             <label className="block text-xs font-medium text-warm-brown-light">Sick mode started<input type="datetime-local" value={startedAtInput} onChange={(event) => setStartedAtInput(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-warm-brown" /></label>
             <div className="mt-3 rounded-lg bg-cream/70 p-3 text-xs leading-relaxed text-muted">
               <p className="font-semibold text-warm-brown">Usual daily intake: {preview?.medianDailyMl != null ? `${preview.medianDailyMl} ml` : "Not enough history"}</p>
-              <p className="mt-1">Based on {preview?.availableDayCount ?? 0} of 7 completed days before activation. Unlogged days are not counted as zero.</p>
+              <p className="mt-1">{preview?.fromSickDays ? `Based on ${preview.availableDayCount} sick days before activation, because none of the 7 days before it were well days.` : `Based on ${preview?.availableDayCount ?? 0} of 7 completed days before activation.`} Unlogged days are not counted as zero.</p>
               {preview?.requiresIncompleteConfirmation && (
                 <label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" checked={confirmIncomplete} onChange={(event) => setConfirmIncomplete(event.target.checked)} className="h-5 w-5 rounded border-border" />Use this incomplete baseline</label>
               )}

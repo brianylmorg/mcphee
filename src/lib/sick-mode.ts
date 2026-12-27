@@ -3,7 +3,13 @@ import { bottleVolumes, parseActivityDetails, sgtDateKey } from "@/lib/milk-volu
 export const SGT_DAY_MS = 24 * 60 * 60 * 1000;
 export const SICK_MODE_BASELINE_DAYS = 7;
 
-export type SickBaselineDay = { date: string; totalMl: number };
+/** `sick` marks a day inside an earlier sick episode, used only when no well day is available. */
+export type SickBaselineDay = { date: string; totalMl: number; sick?: true };
+
+/** True when the baseline came from sick-episode days because none of the seven days were well days. */
+export function baselineFromSickDays(days: readonly SickBaselineDay[] | null | undefined): boolean {
+  return (days?.length ?? 0) > 0 && days!.every((day) => day.sick === true);
+}
 
 export type SickBaselinePreview = {
   startedAt: number;
@@ -13,6 +19,7 @@ export type SickBaselinePreview = {
   requiredDayCount: number;
   requiresIncompleteConfirmation: boolean;
   requiresManualBaseline: boolean;
+  fromSickDays: boolean;
   sourceDays: SickBaselineDay[];
 };
 
@@ -170,11 +177,17 @@ export function buildBaselinePreview(
     totals.set(date, (totals.get(date) ?? 0) + volumes.breastmilkMl + volumes.formulaMl);
   }
 
-  const sourceDays = candidateDates.flatMap((date) => {
-    if (priorEpisodes.some((episode) => episodeOverlapsSgtDate(episode, date))) return [];
+  const wellDays: SickBaselineDay[] = [];
+  const sickDays: SickBaselineDay[] = [];
+  for (const date of candidateDates) {
     const totalMl = Math.round((totals.get(date) ?? 0) * 100) / 100;
-    return totalMl > 0 ? [{ date, totalMl }] : [];
-  });
+    if (totalMl <= 0) continue;
+    if (priorEpisodes.some((episode) => episodeOverlapsSgtDate(episode, date))) sickDays.push({ date, totalMl, sick: true });
+    else wellDays.push({ date, totalMl });
+  }
+  // A long earlier episode can cover the whole window; then his sick-day intake is the baseline (B, 27 Dec 2026).
+  const fromSickDays = wellDays.length === 0 && sickDays.length > 0;
+  const sourceDays = fromSickDays ? sickDays : wellDays;
   const medianDailyMl = medianMilk(sourceDays.map((day) => day.totalMl));
 
   return {
@@ -185,6 +198,7 @@ export function buildBaselinePreview(
     requiredDayCount: SICK_MODE_BASELINE_DAYS,
     requiresIncompleteConfirmation: sourceDays.length > 0 && sourceDays.length < SICK_MODE_BASELINE_DAYS,
     requiresManualBaseline: sourceDays.length === 0,
+    fromSickDays,
     sourceDays,
   };
 }
@@ -209,9 +223,8 @@ export function parseEpisodeSourceDays(value: unknown): SickBaselineDay[] {
       if (!item || typeof item !== "object") return [];
       const row = item as Record<string, unknown>;
       const totalMl = Number(row.totalMl);
-      return typeof row.date === "string" && Number.isFinite(totalMl) && totalMl > 0
-        ? [{ date: row.date, totalMl }]
-        : [];
+      if (typeof row.date !== "string" || !Number.isFinite(totalMl) || totalMl <= 0) return [];
+      return row.sick === true ? [{ date: row.date, totalMl, sick: true as const }] : [{ date: row.date, totalMl }];
     });
   } catch {
     return [];

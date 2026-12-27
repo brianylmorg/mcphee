@@ -47,7 +47,7 @@ import { publishCareMode } from "@/lib/care-mode";
 import type { SleepUndoToken } from "@/lib/sleep-transition";
 import type { ConfirmedSleepCoverage, DailyNapSession } from "@/lib/daily-naps";
 import type { AvailableMilkBatch, FrozenMilkPacket, MilkBankHistoryItem } from "@/lib/milk-bank-ledger";
-import { episodeOverlapsSgtDate, type SickModeResponse } from "@/lib/sick-mode";
+import { baselineFromSickDays, episodeOverlapsSgtDate, type SickModeResponse } from "@/lib/sick-mode";
 import type { MedicationDoseReference } from "@/lib/activity-timeline";
 import type { HistoricalMedicationReference } from "@/lib/historical-medication";
 import { entryForActiveEpisode, medicationAddEntry, medicationLogEntry, type MedicationEntry, type MedicationPrescriptionDraftInput } from "@/lib/medication-entry";
@@ -2235,7 +2235,7 @@ export default function DashboardPage() {
           )}
 
           {activeSickSummary && isSelectedMilkToday && sickMode?.activeEpisode ? (
-            <SickMilkProgress consumedMl={selectedMilkSummary.totalMl} baselineMl={sickMode.activeEpisode.baselineDailyMl} expectedMl={selectedExpectedMilkMl} baselineKind={sickMode.activeEpisode.baselineKind} />
+            <SickMilkProgress consumedMl={selectedMilkSummary.totalMl} baselineMl={sickMode.activeEpisode.baselineDailyMl} expectedMl={selectedExpectedMilkMl} baselineKind={sickMode.activeEpisode.baselineKind} fromSickDays={baselineFromSickDays(sickMode.activeEpisode.baselineSourceDays)} />
           ) : <>
             <div className={`milk-progress relative mt-3 rounded-full bg-cream ${milkOverExpected ? "h-2.5" : "h-2"}`}>
               {milkOverExpected ? <>

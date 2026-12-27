@@ -250,7 +250,7 @@ async function requireOwnedDose(
 async function loadMedications(db: Executor, episodeId: string): Promise<SickMedication[]> {
   const [medicationRows, doseRows] = await Promise.all([
     db.execute({
-      sql: `SELECT * FROM sick_mode_medications WHERE episode_id = ?
+      sql: `SELECT * FROM sick_mode_medications WHERE episode_id = ? AND removed_at IS NULL
             ORDER BY created_at ASC, id ASC`,
       args: [episodeId],
     }),
@@ -808,7 +808,7 @@ export async function POST(request: NextRequest) {
           const update = await executor.execute({
             sql: `UPDATE sick_mode_medications SET name = ?, dose_text = ?, as_needed = ?,
                   min_interval_minutes = ?, max_interval_minutes = ?, updated_at = ?, revision = revision + 1
-                  WHERE id = ? AND revision = ?`,
+                  WHERE id = ? AND revision = ? AND removed_at IS NULL`,
             args: [name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, now, medicationId, revision],
           });
           if ((update.rowsAffected ?? 0) !== 1) {
@@ -816,11 +816,29 @@ export async function POST(request: NextRequest) {
           }
           result = { ok: true, id: medicationId, episodeId };
         }
+      } else if (action === "removeMedication") {
+        // Soft removal: the medication leaves the health card and pushes; its logged doses stay in the diary.
+        const episodeId = requiredId(body, "episodeId");
+        const medicationId = requiredId(body, "medicationId");
+        const medication = await requireOwnedMedication(executor, householdId, babyId, episodeId, medicationId);
+        if (medication.episode_ended_at != null) throw new SickModeApiError(409, "Medication setup cannot be changed after sick mode ends");
+        const revision = Number(body.expectedRevision);
+        if (!Number.isInteger(revision) || revision < 1) throw new SickModeApiError(400, "expectedRevision is required");
+        const update = await executor.execute({
+          sql: `UPDATE sick_mode_medications SET removed_at = ?, removed_by = ?, updated_at = ?, revision = revision + 1
+                WHERE id = ? AND revision = ? AND removed_at IS NULL`,
+          args: [now, createdBy, now, medicationId, revision],
+        });
+        if ((update.rowsAffected ?? 0) !== 1) {
+          throw new SickModeApiError(409, "Medication changed on another device", "STALE_MEDICATION");
+        }
+        result = { ok: true, id: medicationId, episodeId };
       } else if (action === "logDose") {
         const episodeId = requiredId(body, "episodeId");
         const medicationId = requiredId(body, "medicationId");
         const medication = await requireOwnedMedication(executor, householdId, babyId, episodeId, medicationId);
         if (medication.episode_ended_at != null) throw new SickModeApiError(409, "A new dose cannot be logged after sick mode ends");
+        if (medication.removed_at != null) throw new SickModeApiError(409, "This medication was removed", "MEDICATION_REMOVED");
         const givenAt = requiredTimestamp(body, "givenAt", now);
         if (givenAt < Number(medication.episode_started_at)) throw new SickModeApiError(400, "givenAt cannot be before sick mode started");
         const doseText = boundedText(body, "doseText");

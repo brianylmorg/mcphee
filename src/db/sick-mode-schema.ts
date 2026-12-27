@@ -39,7 +39,9 @@ export const SICK_MODE_SCHEMA_STATEMENTS = [
     created_at INTEGER NOT NULL,
     created_by TEXT,
     updated_at INTEGER NOT NULL,
-    revision INTEGER NOT NULL DEFAULT 1
+    revision INTEGER NOT NULL DEFAULT 1,
+    removed_at INTEGER,
+    removed_by TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS sick_mode_doses (
     id TEXT PRIMARY KEY,
@@ -66,9 +68,20 @@ export const SICK_MODE_SCHEMA_STATEMENTS = [
 
 type SchemaExecutor = Pick<Client, "execute">;
 
+/** Added 27 Dec 2026: a removed medication leaves the health card but keeps its doses. */
+const MEDICATION_ADDITIVE_COLUMNS = {
+  removed_at: "INTEGER",
+  removed_by: "TEXT",
+} as const;
+
 export async function applySickModeSchema(db: SchemaExecutor): Promise<void> {
   for (const sql of SICK_MODE_SCHEMA_STATEMENTS) {
     await db.execute(sql);
+  }
+  const columns = await db.execute("PRAGMA table_info(sick_mode_medications)");
+  const names = new Set(columns.rows.map((row) => String(row.name)));
+  for (const [name, definition] of Object.entries(MEDICATION_ADDITIVE_COLUMNS)) {
+    if (!names.has(name)) await db.execute(`ALTER TABLE sick_mode_medications ADD COLUMN ${name} ${definition}`);
   }
 }
 

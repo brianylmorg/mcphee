@@ -373,6 +373,32 @@ test("sick-mode API is fail-closed, scoped, repeat-migratable, and preserves fro
     assert.equal(milkHistory.days.find((entry: { date: string }) => entry.date === "2026-10-05").isSickDay, true);
     assert.equal(milkHistory.days.find((entry: { date: string }) => entry.date === "2026-10-02").isSickDay, false);
 
+    // Removing a medication hides it from the card but keeps its logged doses.
+    const removable = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "removable-med", name: "Ibuprofen", doseText: "2ml", asNeeded: true });
+    const removableId = (await removable.json()).id;
+    const removableDose = await post({ action: "logDose", babyId: "baby-1", episodeId, medicationId: removableId, givenAt: ts("2026-10-06", "10:30"), doseText: "2ml", requestId: "removable-dose-1" });
+    assert.equal(removableDose.status, 200);
+    const staleRemove = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: removableId, expectedRevision: 9 });
+    assert.equal(staleRemove.status, 409);
+    const foreignRemove = await postForHousehold({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: removableId, expectedRevision: 1 }, "house-2", "user-2");
+    assert.notEqual(foreignRemove.status, 200, "another household cannot remove it");
+    const removed = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: removableId, expectedRevision: 1 });
+    assert.equal(removed.status, 200);
+    const afterRemove = await (await GET(request("/api/sick-mode?babyId=baby-1"))).json();
+    assert.equal(afterRemove.medications.length, 4, "a removed medication leaves the card");
+    assert.equal(afterRemove.medications.some((medication: { id: string }) => medication.id === removableId), false);
+    assert.equal(Number((await client.execute({ sql: "SELECT COUNT(*) AS n FROM sick_mode_doses WHERE medication_id = ? AND deleted_at IS NULL", args: [removableId] })).rows[0].n), 1, "its doses are kept");
+    const removedRow = (await client.execute({ sql: "SELECT removed_at, removed_by, revision FROM sick_mode_medications WHERE id = ?", args: [removableId] })).rows[0];
+    assert.equal(Number(removedRow.removed_at), FIXED_NOW);
+    assert.equal(String(removedRow.removed_by), "Parent One");
+    const doseAfterRemove = await post({ action: "logDose", babyId: "baby-1", episodeId, medicationId: removableId, givenAt: ts("2026-10-06", "11:30"), doseText: "2ml", requestId: "removable-dose-2" });
+    assert.equal(doseAfterRemove.status, 409);
+    assert.equal((await doseAfterRemove.json()).code, "MEDICATION_REMOVED");
+    const removeAgain = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: removableId, expectedRevision: Number(removedRow.revision) });
+    assert.equal(removeAgain.status, 409);
+    const editRemoved = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: removableId, name: "Ibuprofen", doseText: "2ml", asNeeded: true, expectedRevision: Number(removedRow.revision) });
+    assert.equal(editRemoved.status, 409);
+
     const invalidEnd = await post({ action: "end", babyId: "baby-1", episodeId, endedAt: ts("2026-10-06", "09:00") });
     assert.equal(invalidEnd.status, 400, "episode cannot end before a retained dose");
     const ended = await post({ action: "end", babyId: "baby-1", episodeId });
@@ -522,10 +548,10 @@ test("updateStart moves an active episode's start within its guards and refreshe
     assert.equal(String(restoredRow.baseline_kind), "calculated");
     assert.equal(Number(restoredRow.baseline_available_day_count), 7);
 
-    // Moving earlier into a fully excluded window requires a positive manual fallback.
-    const needsManual = await post({ action: "updateStart", babyId: "baby-1", episodeId, startedAt: ts("2026-09-28", "10:00"), expectedStartedAt: ts("2026-10-05", "10:00") });
-    assert.equal(needsManual.status, 400);
-    assert.equal((await needsManual.json()).code, "MANUAL_BASELINE_REQUIRED");
+    // Moving earlier into a window with only sick-episode days falls back to those days, which still needs confirming.
+    const sickFallback = await post({ action: "updateStart", babyId: "baby-1", episodeId, startedAt: ts("2026-09-28", "10:00"), expectedStartedAt: ts("2026-10-05", "10:00") });
+    assert.equal(sickFallback.status, 400);
+    assert.equal((await sickFallback.json()).code, "INCOMPLETE_BASELINE_CONFIRMATION_REQUIRED");
     const manualMove = await post({ action: "updateStart", babyId: "baby-1", episodeId, startedAt: ts("2026-09-28", "10:00"), expectedStartedAt: ts("2026-10-05", "10:00"), manualBaselineMl: 900 });
     assert.equal(manualMove.status, 200);
     const manualRow = (await client.execute({ sql: "SELECT started_at, baseline_daily_ml, baseline_kind, baseline_available_day_count FROM sick_mode_episodes WHERE id = ?", args: [episodeId] })).rows[0];
@@ -860,6 +886,27 @@ test("summary reads only the episode's days but still finds older latest readout
     assert.equal(summary.wetDiaperCountToday, 0);
   } finally {
     Date.now = originalNow;
+    client.close();
+  }
+});
+
+test("the sick-mode migration adds medication removal columns to an existing table", async () => {
+  const client = createClient({ url: ":memory:" });
+  try {
+    await createBaseSchema(client);
+    await client.execute(`CREATE TABLE sick_mode_medications (
+      id TEXT PRIMARY KEY, episode_id TEXT NOT NULL, name TEXT NOT NULL, dose_text TEXT NOT NULL,
+      as_needed INTEGER NOT NULL, min_interval_minutes INTEGER, max_interval_minutes INTEGER,
+      created_at INTEGER NOT NULL, created_by TEXT, updated_at INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 1)`);
+    await client.execute("INSERT INTO sick_mode_medications VALUES ('m1', 'e1', 'Paracetamol', '3.5ml', 0, 360, NULL, 1, NULL, 1, 1)");
+    await applySickModeSchema(client);
+    await applySickModeSchema(client);
+    const columns = new Set((await client.execute("PRAGMA table_info(sick_mode_medications)")).rows.map((row) => String(row.name)));
+    assert.equal(columns.has("removed_at") && columns.has("removed_by"), true);
+    const row = (await client.execute("SELECT name, removed_at FROM sick_mode_medications WHERE id = 'm1'")).rows[0];
+    assert.equal(String(row.name), "Paracetamol");
+    assert.equal(row.removed_at, null);
+  } finally {
     client.close();
   }
 });

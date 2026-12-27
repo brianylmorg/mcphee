@@ -58,14 +58,16 @@ export default function SickMilkProgress({
   baselineMl,
   expectedMl,
   baselineKind,
+  fromSickDays = false,
 }: {
   consumedMl: number;
   baselineMl: number | null | undefined;
   expectedMl: number | null | undefined;
   baselineKind: "calculated" | "manual";
+  fromSickDays?: boolean;
 }) {
   const model = buildSickMilkProgressModel({ consumedMl, baselineMl, expectedMl });
-  const baselineLabel = baselineKind === "manual" ? "Approved manual baseline" : "Pre-sick median";
+  const baselineLabel = baselineKind === "manual" ? "Approved manual baseline" : fromSickDays ? "Sick-days median" : "Pre-sick median";
 
   return (
     <>

@@ -241,13 +241,13 @@ test("medication doses project through medication->episode->baby->household with
     ], "write");
 
     await client.batch([
-      { sql: "INSERT INTO sick_mode_medications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      { sql: "INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         args: ["med-a", "ep-active", "Paracetamol", "3.5ml", 1, 240, 360, ts("2026-10-01", "08:00"), "Parent One", ts("2026-10-01", "08:00"), 1] },
-      { sql: "INSERT INTO sick_mode_medications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      { sql: "INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         args: ["med-b", "ep-ended", "Ibuprofen", "5ml", 1, 240, 360, ts("2026-09-20", "08:00"), "Parent One", ts("2026-09-20", "08:00"), 1] },
-      { sql: "INSERT INTO sick_mode_medications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      { sql: "INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         args: ["med-c", "ep-sibling", "Sibling Med", "2ml", 1, 240, 360, ts("2026-10-01", "08:00"), "Parent One", ts("2026-10-01", "08:00"), 1] },
-      { sql: "INSERT INTO sick_mode_medications VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      { sql: "INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         args: ["med-d", "ep-foreign", "Foreign Med", "2ml", 1, 240, 360, ts("2026-10-01", "08:00"), "Parent Two", ts("2026-10-01", "08:00"), 1] },
     ], "write");
 

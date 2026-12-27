@@ -89,6 +89,18 @@ for (const name of fixtureNames) {
         await page.screenshot({ path: ".verify/shots/medication-prefill.png" });
         await dose.getByRole("button", { name: "Close medication log" }).click();
         await expect(dose).toBeHidden();
+        // Removing a medication takes it off the card after a confirm (doses stay in the diary).
+        await health.getByRole("button", { name: "Dose history for Ibuprofen" }).click();
+        const ibuprofenHistory = health.locator("[id^='medication-history-']:not([hidden])");
+        await ibuprofenHistory.getByRole("button", { name: "Edit", exact: true }).first().click();
+        const removeButton = health.getByRole("button", { name: "Remove medication" });
+        await expect(removeButton).toBeVisible();
+        await removeButton.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: ".verify/shots/medication-remove.png" });
+        page.once("dialog", (dialog) => dialog.accept());
+        await removeButton.click();
+        await expect(health.getByRole("button", { name: "Log Ibuprofen", exact: true })).toHaveCount(0);
+        await expect(health.locator("details.health-medications-disclosure")).toContainText("4 medicines");
       } else if (name === "childcare-checked-in") {
         const status = page.getByRole("button", { name: "Childcare status: in childcare" });
         await expect(status).toBeVisible();

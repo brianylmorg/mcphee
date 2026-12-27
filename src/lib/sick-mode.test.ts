@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  baselineFromSickDays,
   buildBaselinePreview,
   episodeOverlapsSgtDate,
+  parseEpisodeSourceDays,
   parsePeeUnits,
 } from "./sick-mode";
 
@@ -50,4 +52,35 @@ test("SGT calendar overlap and pee-unit compatibility are explicit", () => {
   assert.equal(parsePeeUnits({ peeSize: "L" }), 5);
   assert.equal(parsePeeUnits({ peeSize: "No" }), 0);
   assert.equal(parsePeeUnits({ peeUnits: "unknown" }), null);
+});
+
+test("with no well days in the window, sick-episode days become the baseline", () => {
+  const preview = buildBaselinePreview(day("2026-12-27", 18), [
+    { id: "a", type: "bottlefeed", started_at: day("2026-12-20"), details: { amount: 700 } },
+    { id: "b", type: "bottlefeed", started_at: day("2026-12-21"), details: { amount: 900 } },
+    { id: "c", type: "bottlefeed", started_at: day("2026-12-22"), details: { amount: 860 } },
+    { id: "today", type: "bottlefeed", started_at: day("2026-12-27", 9), details: { amount: 400 } },
+  ], [{ startedAt: day("2026-12-15", 10), endedAt: day("2026-12-27", 16) }]);
+
+  assert.equal(preview.fromSickDays, true);
+  assert.deepEqual(preview.sourceDays, [
+    { date: "2026-12-20", totalMl: 700, sick: true },
+    { date: "2026-12-21", totalMl: 900, sick: true },
+    { date: "2026-12-22", totalMl: 860, sick: true },
+  ]);
+  assert.equal(preview.medianDailyMl, 860);
+  assert.equal(preview.requiresManualBaseline, false);
+  assert.equal(preview.requiresIncompleteConfirmation, true);
+  assert.equal(baselineFromSickDays(preview.sourceDays), true);
+  assert.deepEqual(parseEpisodeSourceDays(JSON.stringify(preview.sourceDays)), preview.sourceDays);
+});
+
+test("any well day keeps sick days out of the baseline", () => {
+  const preview = buildBaselinePreview(day("2026-10-08"), [
+    { id: "well", type: "bottlefeed", started_at: day("2026-10-01"), details: { amount: 800 } },
+    { id: "sick", type: "bottlefeed", started_at: day("2026-10-05"), details: { amount: 400 } },
+  ], [{ startedAt: day("2026-10-02", 1), endedAt: day("2026-10-07", 23) }]);
+  assert.equal(preview.fromSickDays, false);
+  assert.deepEqual(preview.sourceDays, [{ date: "2026-10-01", totalMl: 800 }]);
+  assert.equal(baselineFromSickDays(preview.sourceDays), false);
 });
