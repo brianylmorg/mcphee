@@ -677,10 +677,10 @@ test("three or more medicines collapse to one summary row; one or two stay liste
 test("a medicine with a course length shows its day and dose count in the row", () => {
   const now = Date.now();
   const doses = Array.from({ length: 16 }, (_, index) => ({ id: `dose-${index}`, medicationId: "med-1", givenAt: now - (index + 1), doseText: "1 ml", givenBy: null, createdAt: now, updatedAt: now, revision: 1 }));
-  const slots = ["08:00", "12:00", "16:00", "20:00"].map((time) => ({ time, dose: "1 ml" }));
   const render = (overrides: Partial<SickMedication>) => {
     const data = activeResponse();
-    data.medications = [medication(1, { name: "Nebuliser", asNeeded: false, minIntervalHours: null, scheduleTimes: slots, latestDose: doses[0], doses, ...overrides })];
+    // Every 6 h = 4 a day; set times would make the count depend on the clock (day-1 times before the first dose count).
+    data.medications = [medication(1, { name: "Nebuliser", asNeeded: false, minIntervalHours: 6, latestDose: doses[0], doses, ...overrides })];
     return renderToStaticMarkup(createElement(SickModePanel, { babyId: "baby-1", data, onRefresh: () => undefined }));
   };
   assert.match(render({ courseDays: 5 }), /class="medication-course[^"]*">Day 1 of 5 · 16\/20</);

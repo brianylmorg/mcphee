@@ -16,7 +16,7 @@ function sgtDayNumber(timestamp: number): number {
 export type CourseMedication = {
   asNeeded: boolean;
   minIntervalHours: number | null;
-  scheduleTimes?: readonly unknown[] | null;
+  scheduleTimes?: readonly { time: string }[] | null;
   courseDays?: number | null;
 };
 
@@ -29,11 +29,31 @@ export function dosesPerDay(med: CourseMedication): number | null {
   return perDay >= 1 ? perDay : null;
 }
 
+/** A dose up to this long before a set time counts for that time (as in medication-schedule). */
+const SLOT_EARLY_MS = 60 * 60 * 1000;
+
+/**
+ * Set times on day 1 that came before the first logged dose (B, 31 Dec 2026):
+ * a 5-day course at 08/12/16/20 started with the 20:00 dose skips 3 times, so
+ * it still ends on day 5. Interval medicines (an antibiotic every 12 h) count
+ * only the doses given, so a late start never cuts a course short.
+ */
+export function setTimesBeforeFirstDose(slots: readonly { time: string }[] | null | undefined, first: number | null): number {
+  if (!slots?.length || first == null) return 0;
+  const date = new Date(first + SGT_OFFSET_MS).toISOString().slice(0, 10);
+  const times = slots.map((slot) => slot.time).sort();
+  let owner = -1;
+  times.forEach((time, index) => {
+    if (Date.parse(`${date}T${time}:00+08:00`) - SLOT_EARLY_MS <= first) owner = index;
+  });
+  return Math.max(0, owner);
+}
+
 export type MedicationCourse = {
   /** 1 on the day of the first dose; null before any dose. */
   day: number | null;
   courseDays: number;
-  /** Doses logged so far. */
+  /** Doses done: logged, plus set times on day 1 before the first dose. */
   given: number;
   /** Doses in the whole course (courseDays × doses a day); null without both. */
   totalDoses: number | null;
@@ -64,10 +84,11 @@ export function medicationCourseFromCount(
   const day = first == null ? null : Math.max(1, sgtDayNumber(now) - sgtDayNumber(first) + 1);
   const perDay = dosesPerDay(med);
   const totalDoses = courseDays != null && perDay != null ? courseDays * perDay : null;
+  const done = given + setTimesBeforeFirstDose(med.scheduleTimes, first);
   const finished = totalDoses != null
-    ? given >= totalDoses
+    ? done >= totalDoses
     : day != null && day > courseDays;
-  return { day, courseDays, given, totalDoses, finished };
+  return { day, courseDays, given: done, totalDoses, finished };
 }
 
 /** "Day 5 of 5 · 16/20", "Day 6 · 17/20", "Course done · 20/20"; null for open-ended medicines. */

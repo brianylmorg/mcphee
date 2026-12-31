@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { courseDaysValidationError, dosesPerDay, medicationCourse, medicationCourseLabel, parseCourseDays } from "./medication-course";
+import { courseDaysValidationError, dosesPerDay, medicationCourse, medicationCourseLabel, parseCourseDays, setTimesBeforeFirstDose } from "./medication-course";
 
 const at = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
 const SLOTS = ["08:00", "12:00", "16:00", "20:00"].map((time) => ({ time, dose: "x" }));
@@ -34,12 +34,36 @@ test("the course is done when every dose is given", () => {
   assert.equal(medicationCourseLabel(course), "Course done · 20/20");
 });
 
-test("a course started mid-day runs past its last day until the doses are done", () => {
-  // First dose at 20:00 on day 1: 1 + 4×4 = 17 by the end of day 5.
-  const doses = [{ givenAt: at("2026-12-27", "20:34") }, ...doseTimes(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"], ["08:00", "12:00", "16:00", "20:00"])];
-  const course = medicationCourse(neb, doses, at("2027-01-01", "09:00"));
-  assert.equal(course?.finished, false);
-  assert.equal(medicationCourseLabel(course), "Day 6 · 17/20");
+test("set times on day 1 before the first dose count, so a late start still ends on the last day", () => {
+  // B's nebuliser: prescribed 27 Dec, 16:00 dose at the clinic, first logged dose 20:34.
+  const doses = [
+    { givenAt: at("2026-12-27", "20:34") },
+    ...doseTimes(["2026-12-28", "2026-12-29", "2026-12-30"], ["08:30", "12:20", "16:30", "20:10"]),
+    { givenAt: at("2026-12-31", "08:45") },
+  ];
+  const course = medicationCourse(neb, doses, at("2026-12-31", "12:00"));
+  assert.deepEqual(course, { day: 5, courseDays: 5, given: 17, totalDoses: 20, finished: false });
+  assert.equal(medicationCourseLabel(course), "Day 5 of 5 · 17/20");
+  const all = [...doses, ...doseTimes(["2026-12-31"], ["12:05", "16:05", "20:05"])];
+  assert.equal(medicationCourseLabel(medicationCourse(neb, all, at("2026-12-31", "20:10"))), "Course done · 20/20");
+});
+
+test("set times before the first dose: early tolerance and edge cases", () => {
+  assert.equal(setTimesBeforeFirstDose(SLOTS, at("2026-12-27", "07:10")), 0, "an 07:10 dose is the 08:00 dose");
+  assert.equal(setTimesBeforeFirstDose(SLOTS, at("2026-12-27", "06:00")), 0);
+  assert.equal(setTimesBeforeFirstDose(SLOTS, at("2026-12-27", "11:05")), 1, "11:05 is the 12:00 dose");
+  assert.equal(setTimesBeforeFirstDose(SLOTS, at("2026-12-27", "20:34")), 3);
+  assert.equal(setTimesBeforeFirstDose(null, at("2026-12-27", "20:34")), 0);
+  assert.equal(setTimesBeforeFirstDose(SLOTS, null), 0);
+});
+
+test("an interval medicine started late runs past its last day until every dose is given", () => {
+  // Augmentin every 12 h for 7 days, first dose 22:54 on day 1: 14 doses end on day 8.
+  const augmentin = { asNeeded: false, minIntervalHours: 12, courseDays: 7 };
+  const doses = [{ givenAt: at("2026-12-27", "22:54") }, ...doseTimes(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"], ["08:30", "19:30"])];
+  const course = medicationCourse(augmentin, doses, at("2027-01-03", "07:00"));
+  assert.equal(course?.given, 13);
+  assert.equal(medicationCourseLabel(course), "Day 8 · 13/14");
 });
 
 test("day 1 is the SGT calendar day of the first dose", () => {
