@@ -7,12 +7,15 @@ export type MedicationPrescriptionDraftInput = {
   maxIntervalHours: string;
   /** Set times with their own doses; null/absent for as-needed or every-N-hours. */
   scheduleTimes?: ScheduleSlot[] | null;
+  /** Course length in days as typed; blank/absent when open-ended. */
+  courseDays?: string;
 };
 
 export type IdentifiedMedicationPrescriptionDraftInput = MedicationPrescriptionDraftInput & {
   requestId: string;
 };
 
+import { courseDaysValidationError, parseCourseDays } from "./medication-course";
 import { scheduleDoseSummary, scheduleTimesValidationError, sortSlots, type ScheduleSlot } from "./medication-schedule";
 
 const MIN_INTERVAL_HOURS = 1 / 60;
@@ -21,7 +24,7 @@ const MAX_INTERVAL_HOURS = 168;
 type MedicationScheduleDraft = Pick<
   MedicationPrescriptionDraftInput,
   "asNeeded" | "minIntervalHours" | "maxIntervalHours"
-> & Pick<Partial<MedicationPrescriptionDraftInput>, "scheduleTimes">;
+> & Pick<Partial<MedicationPrescriptionDraftInput>, "scheduleTimes" | "courseDays">;
 
 function draftIntervalHours(value: string): number | null | undefined {
   if (!value.trim()) return null;
@@ -34,7 +37,8 @@ function draftIntervalHours(value: string): number | null | undefined {
  * A scheduled medication needs an interval; PRN intervals remain optional.
  */
 export function medicationScheduleValidationError(draft: MedicationScheduleDraft): string | null {
-  if (draft.scheduleTimes != null) return scheduleTimesValidationError(draft.scheduleTimes);
+  const courseError = courseDaysValidationError(draft.courseDays);
+  if (draft.scheduleTimes != null) return scheduleTimesValidationError(draft.scheduleTimes) ?? courseError;
   const minIntervalHours = draftIntervalHours(draft.minIntervalHours);
   const maxIntervalHours = draftIntervalHours(draft.maxIntervalHours);
 
@@ -54,7 +58,7 @@ export function medicationScheduleValidationError(draft: MedicationScheduleDraft
   if (minIntervalHours != null && maxIntervalHours != null && maxIntervalHours < minIntervalHours) {
     return "Latest interval cannot be earlier than every interval.";
   }
-  return null;
+  return courseError;
 }
 
 function numericOrUndefined(value: string): number | undefined {
@@ -63,13 +67,16 @@ function numericOrUndefined(value: string): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-/** The schedule and dose fields of an addMedication/updateMedication request. */
+/** The schedule, dose and course fields of an addMedication/updateMedication request. */
 export function medicationSchedulePayload(draft: MedicationPrescriptionDraftInput): Record<string, unknown> {
+  // Always sent, so clearing the field on edit clears the course length.
+  const courseDays = parseCourseDays(draft.courseDays ?? "") ?? null;
   if (draft.scheduleTimes != null) {
     const slots = sortSlots(draft.scheduleTimes.map((slot) => ({ time: slot.time, dose: slot.dose.trim() })));
-    return { doseText: scheduleDoseSummary(slots), asNeeded: false, scheduleTimes: slots };
+    return { doseText: scheduleDoseSummary(slots), asNeeded: false, scheduleTimes: slots, courseDays };
   }
   return {
+    courseDays,
     doseText: draft.doseText.trim(),
     asNeeded: draft.asNeeded,
     minIntervalHours: numericOrUndefined(draft.minIntervalHours),

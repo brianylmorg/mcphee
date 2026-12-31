@@ -308,6 +308,7 @@ test("medication edits carry the captured optimistic-concurrency revision", () =
       asNeeded: true,
       minIntervalHours: "4",
       maxIntervalHours: "6",
+      courseDays: "5",
     },
   }), {
     action: "updateMedication",
@@ -320,6 +321,7 @@ test("medication edits carry the captured optimistic-concurrency revision", () =
     asNeeded: true,
     minIntervalHours: 4,
     maxIntervalHours: 6,
+    courseDays: 5,
   });
 });
 
@@ -345,6 +347,7 @@ test("onboarding medication retries preserve the handed-off request identity", (
     asNeeded: true,
     minIntervalHours: 4,
     maxIntervalHours: 6,
+    courseDays: null,
   });
 });
 
@@ -669,4 +672,20 @@ test("three or more medicines collapse to one summary row; one or two stay liste
   // Logging a medicine and adding a prescription stay one tap away while collapsed.
   assert.match(collapsed, /aria-label="Log medication"/);
   assert.match(collapsed, /aria-label="Add medication prescription"/);
+});
+
+test("a medicine with a course length shows its day and dose count in the row", () => {
+  const now = Date.now();
+  const doses = Array.from({ length: 16 }, (_, index) => ({ id: `dose-${index}`, medicationId: "med-1", givenAt: now - (index + 1), doseText: "1 ml", givenBy: null, createdAt: now, updatedAt: now, revision: 1 }));
+  const slots = ["08:00", "12:00", "16:00", "20:00"].map((time) => ({ time, dose: "1 ml" }));
+  const render = (overrides: Partial<SickMedication>) => {
+    const data = activeResponse();
+    data.medications = [medication(1, { name: "Nebuliser", asNeeded: false, minIntervalHours: null, scheduleTimes: slots, latestDose: doses[0], doses, ...overrides })];
+    return renderToStaticMarkup(createElement(SickModePanel, { babyId: "baby-1", data, onRefresh: () => undefined }));
+  };
+  assert.match(render({ courseDays: 5 }), /class="medication-course[^"]*">Day 1 of 5 · 16\/20</);
+  const done = render({ courseDays: 4 });
+  assert.match(done, /class="medication-course[^"]*">Course done · 16\/16</);
+  assert.doesNotMatch(done, /next \d\d:\d\d/, "a finished course shows no next time");
+  assert.doesNotMatch(render({ courseDays: null }), /medication-course/, "open-ended medicines show no counter");
 });

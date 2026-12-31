@@ -100,7 +100,14 @@ async function householdPushState(db: Client, householdId: string, now: number) 
     if (active) {
       const meds = await db.execute({
         sql: `SELECT m.id, m.name, m.dose_text, m.as_needed, m.min_interval_minutes, m.max_interval_minutes,
-                     m.schedule_times, m.created_at,
+                     m.schedule_times, m.created_at, m.course_days,
+                     -- Course progress only for medicines with a course length (keeps reads small).
+                     CASE WHEN m.course_days IS NULL THEN NULL ELSE (
+                       SELECT COUNT(*) FROM sick_mode_doses WHERE medication_id = m.id AND deleted_at IS NULL
+                     ) END AS dose_count,
+                     CASE WHEN m.course_days IS NULL THEN NULL ELSE (
+                       SELECT MIN(given_at) FROM sick_mode_doses WHERE medication_id = m.id AND deleted_at IS NULL
+                     ) END AS first_given_at,
                      d.id AS dose_id, d.given_at, d.given_by
               FROM sick_mode_medications m
               LEFT JOIN sick_mode_doses d ON d.id = (
@@ -120,6 +127,9 @@ async function householdPushState(db: Client, householdId: string, now: number) 
         maxIntervalHours: row.max_interval_minutes == null ? null : Number(row.max_interval_minutes) / 60,
         scheduleTimes: parseScheduleTimes(row.schedule_times),
         createdAt: Number(row.created_at),
+        courseDays: row.course_days == null ? null : Number(row.course_days),
+        doseCount: row.dose_count == null ? 0 : Number(row.dose_count),
+        firstGivenAt: row.first_given_at == null ? null : Number(row.first_given_at),
         latestDose: row.dose_id == null ? null : {
           id: String(row.dose_id),
           givenAt: Number(row.given_at),

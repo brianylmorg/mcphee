@@ -396,8 +396,23 @@ test("sick-mode API is fail-closed, scoped, repeat-migratable, and preserves fro
     const nebToInterval = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: nebId, name: "Nebuliser", doseText: "1 ml", asNeeded: false, minIntervalHours: 4, expectedRevision: 1 });
     assert.equal(nebToInterval.status, 200);
     assert.equal((await client.execute({ sql: "SELECT schedule_times FROM sick_mode_medications WHERE id = ?", args: [nebId] })).rows[0].schedule_times, null, "switching back to an interval clears the set times");
-    const nebGone = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: nebId, expectedRevision: 2 });
+    // A course length in days is stored, returned, and cleared by a blank edit.
+    const badCourse = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: nebId, name: "Nebuliser", doseText: "1 ml", asNeeded: false, minIntervalHours: 4, courseDays: 2.5, expectedRevision: 2 });
+    assert.equal(badCourse.status, 400);
+    const withCourse = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: nebId, name: "Nebuliser", doseText: "1 ml", asNeeded: false, minIntervalHours: 4, courseDays: 5, expectedRevision: 2 });
+    assert.equal(withCourse.status, 200);
+    const courseData = await (await GET(request("/api/sick-mode?babyId=baby-1"))).json();
+    assert.equal(courseData.medications.find((medication: { id: string }) => medication.id === nebId).courseDays, 5);
+    const clearedCourse = await post({ action: "updateMedication", babyId: "baby-1", episodeId, medicationId: nebId, name: "Nebuliser", doseText: "1 ml", asNeeded: false, minIntervalHours: 4, courseDays: null, expectedRevision: 3 });
+    assert.equal(clearedCourse.status, 200);
+    assert.equal((await client.execute({ sql: "SELECT course_days FROM sick_mode_medications WHERE id = ?", args: [nebId] })).rows[0].course_days, null);
+    const courseAdd = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "course-1", name: "Augmentin", doseText: "4 ml", asNeeded: false, minIntervalHours: 12, courseDays: 7 });
+    assert.equal(courseAdd.status, 200);
+    const courseRetry = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "course-1", name: "Augmentin", doseText: "4 ml", asNeeded: false, minIntervalHours: 12, courseDays: 5 });
+    assert.equal(courseRetry.status, 409, "a retry with a different course length is a different request");
+    const nebGone = await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: nebId, expectedRevision: 4 });
     assert.equal(nebGone.status, 200);
+    await post({ action: "removeMedication", babyId: "baby-1", episodeId, medicationId: (await courseAdd.json()).id, expectedRevision: 1 });
 
     // Removing a medication hides it from the card but keeps its logged doses.
     const removable = await post({ action: "addMedication", babyId: "baby-1", episodeId, requestId: "removable-med", name: "Ibuprofen", doseText: "2ml", asNeeded: true });

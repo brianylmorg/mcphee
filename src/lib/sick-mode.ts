@@ -59,6 +59,8 @@ export type SickMedication = {
   maxIntervalHours: number | null;
   /** Set-times schedule (each time with its own dose); null for as-needed or every-N-hours medicines. */
   scheduleTimes?: ScheduleSlot[] | null;
+  /** Course length in days; null when open-ended. */
+  courseDays?: number | null;
   createdAt: number;
   createdBy: string | null;
   revision: number;

@@ -8,6 +8,7 @@ import { requireBabyInHousehold, userNameForHousehold } from "@/lib/db/household
 import { bottleVolumes, parseActivityDetails, sgtDateKey } from "@/lib/milk-volumes";
 import { medicationScheduleValidationError } from "@/lib/medication-entry";
 import { parseScheduleTimes, scheduleTimesValidationError, sortSlots, type ScheduleSlot } from "@/lib/medication-schedule";
+import { MAX_COURSE_DAYS, parseCourseDays } from "@/lib/medication-course";
 import {
   buildBaselinePreview,
   episodeOverlapsSgtDate,
@@ -108,6 +109,13 @@ function optionalScheduleTimes(body: Record<string, unknown>): ScheduleSlot[] | 
   return sortSlots(slots);
 }
 
+/** Course length in whole days; null when absent or blank. */
+function optionalCourseDays(body: Record<string, unknown>): number | null {
+  const value = parseCourseDays(body.courseDays);
+  if (value === undefined) throw new SickModeApiError(400, `courseDays must be a whole number from 1 to ${MAX_COURSE_DAYS}`);
+  return value;
+}
+
 function asBoolean(body: Record<string, unknown>, key: string): boolean {
   if (typeof body[key] !== "boolean") throw new SickModeApiError(400, `${key} must be true or false`);
   return body[key] as boolean;
@@ -134,8 +142,10 @@ function isSameMedicationRequest(
   minMinutes: number | null,
   maxMinutes: number | null,
   scheduleJson: string | null,
+  courseDays: number | null,
 ): boolean {
-  return (row.schedule_times == null ? null : String(row.schedule_times)) === scheduleJson
+  return (row.course_days == null ? null : Number(row.course_days)) === courseDays
+    && (row.schedule_times == null ? null : String(row.schedule_times)) === scheduleJson
     && String(row.episode_id) === episodeId
     && String(row.name) === name
     && String(row.dose_text) === doseText
@@ -295,6 +305,7 @@ async function loadMedications(db: Executor, episodeId: string): Promise<SickMed
       minIntervalHours: row.min_interval_minutes == null ? null : Number(row.min_interval_minutes) / 60,
       maxIntervalHours: row.max_interval_minutes == null ? null : Number(row.max_interval_minutes) / 60,
       scheduleTimes: parseScheduleTimes(row.schedule_times),
+      courseDays: row.course_days == null ? null : Number(row.course_days),
       createdAt: Number(row.created_at),
       createdBy: row.created_by == null ? null : String(row.created_by),
       revision: Number(row.revision),
@@ -777,6 +788,7 @@ export async function POST(request: NextRequest) {
         const doseText = boundedText(body, "doseText");
         const scheduleTimes = optionalScheduleTimes(body);
         const scheduleJson = scheduleTimes ? JSON.stringify(scheduleTimes) : null;
+        const courseDays = optionalCourseDays(body);
         // A set-times medicine is scheduled by its times alone: never as-needed, no intervals.
         const asNeeded = scheduleTimes ? false : asBoolean(body, "asNeeded");
         const minIntervalHours = scheduleTimes ? null : optionalIntervalHours(body, "minIntervalHours");
@@ -800,7 +812,7 @@ export async function POST(request: NextRequest) {
           });
           if (existing.rows[0]) {
             if (!isSameMedicationRequest(
-              existing.rows[0], episodeId, name, doseText, asNeeded, minMinutes, maxMinutes, scheduleJson,
+              existing.rows[0], episodeId, name, doseText, asNeeded, minMinutes, maxMinutes, scheduleJson, courseDays,
             )) {
               throw new SickModeApiError(
                 409,
@@ -814,9 +826,9 @@ export async function POST(request: NextRequest) {
             await executor.execute({
               sql: `INSERT INTO sick_mode_medications
                     (id, episode_id, name, dose_text, as_needed, min_interval_minutes,
-                     max_interval_minutes, schedule_times, created_at, created_by, updated_at, revision)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-              args: [medicationId, episodeId, name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, now, createdBy, now],
+                     max_interval_minutes, schedule_times, course_days, created_at, created_by, updated_at, revision)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+              args: [medicationId, episodeId, name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, courseDays, now, createdBy, now],
             });
             result = { ok: true, id: medicationId, episodeId };
           }
@@ -828,9 +840,9 @@ export async function POST(request: NextRequest) {
           if (!Number.isInteger(revision) || revision < 1) throw new SickModeApiError(400, "expectedRevision is required");
           const update = await executor.execute({
             sql: `UPDATE sick_mode_medications SET name = ?, dose_text = ?, as_needed = ?,
-                  min_interval_minutes = ?, max_interval_minutes = ?, schedule_times = ?, updated_at = ?, revision = revision + 1
+                  min_interval_minutes = ?, max_interval_minutes = ?, schedule_times = ?, course_days = ?, updated_at = ?, revision = revision + 1
                   WHERE id = ? AND revision = ? AND removed_at IS NULL`,
-            args: [name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, now, medicationId, revision],
+            args: [name, doseText, asNeeded ? 1 : 0, minMinutes, maxMinutes, scheduleJson, courseDays, now, medicationId, revision],
           });
           if ((update.rowsAffected ?? 0) !== 1) {
             throw new SickModeApiError(409, "Medication changed on another device", "STALE_MEDICATION");

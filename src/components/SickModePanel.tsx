@@ -14,6 +14,7 @@ import {
   type MedicationPrescriptionDraftInput,
 } from "@/lib/medication-entry";
 import { nextScheduledDose } from "@/lib/medication-schedule";
+import { MAX_COURSE_DAYS, medicationCourse, medicationCourseLabel } from "@/lib/medication-course";
 import MedicationTimesFields, { disableScheduleTimes, enableScheduleTimes } from "@/components/MedicationTimesFields";
 import type { SickBaselinePreview, SickDiaperSummary, SickDose, SickEpisode, SickMedication, SickModeResponse } from "@/lib/sick-mode";
 import { baselineFromSickDays } from "@/lib/sick-mode";
@@ -59,6 +60,7 @@ const EMPTY_MEDICATION = (): MedicationDraft => {
     asNeeded: true,
     minIntervalHours: "",
     maxIntervalHours: "",
+    courseDays: "",
   });
   return { ...draft, key: draft.requestId };
 };
@@ -80,6 +82,7 @@ export function isUntouchedMedicationDraft(draft: MedicationPrescriptionDraftInp
     && !draft.doseText.trim()
     && !draft.minIntervalHours.trim()
     && !draft.maxIntervalHours.trim()
+    && !(draft.courseDays ?? "").trim()
     && draft.asNeeded;
 }
 
@@ -313,6 +316,10 @@ export function MedicationFields({
           <input type="number" min={MIN_INTERVAL_HOURS} max={MAX_INTERVAL_HOURS} step="any" inputMode="decimal" value={draft.maxIntervalHours} onChange={(event) => onChange({ ...draft, maxIntervalHours: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong" />
         </label>
       </div>}
+      <label className="mt-3 block text-xs font-medium text-warm-brown-light">
+        Course length (days, optional)
+        <input type="number" min={1} max={MAX_COURSE_DAYS} step={1} inputMode="numeric" value={draft.courseDays ?? ""} onChange={(event) => onChange({ ...draft, courseDays: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong" />
+      </label>
       {scheduleError && <p role="alert" className="mt-1 text-xs leading-snug text-danger">{scheduleError}</p>}
       <datalist id={`sick-medication-suggestions-${draft.key}`}>
         {suggestions.map((name) => <option key={name} value={name} />)}
@@ -347,6 +354,7 @@ function DoseHistory({
     minIntervalHours: medication.minIntervalHours == null ? "" : String(medication.minIntervalHours),
     maxIntervalHours: medication.maxIntervalHours == null ? "" : String(medication.maxIntervalHours),
     scheduleTimes: medication.scheduleTimes ?? null,
+    courseDays: medication.courseDays == null ? "" : String(medication.courseDays),
   }));
   const doses = Array.isArray(medication.doses) ? medication.doses : [];
   const intervalText = medicationIntervalText(medication);
@@ -364,9 +372,10 @@ function DoseHistory({
       minIntervalHours: medication.minIntervalHours == null ? "" : String(medication.minIntervalHours),
       maxIntervalHours: medication.maxIntervalHours == null ? "" : String(medication.maxIntervalHours),
       scheduleTimes: medication.scheduleTimes ?? null,
+      courseDays: medication.courseDays == null ? "" : String(medication.courseDays),
     });
     setMedicationEditRevision(medication.revision);
-  }, [medication.scheduleTimes, editingMedication, medication.asNeeded, medication.doseText, medication.id, medication.maxIntervalHours, medication.minIntervalHours, medication.name, medication.revision]);
+  }, [medication.scheduleTimes, medication.courseDays, editingMedication, medication.asNeeded, medication.doseText, medication.id, medication.maxIntervalHours, medication.minIntervalHours, medication.name, medication.revision]);
 
   const reportError = async (error: unknown) => {
     await onChanged();
@@ -456,6 +465,7 @@ function DoseHistory({
       minIntervalHours: medication.minIntervalHours == null ? "" : String(medication.minIntervalHours),
       maxIntervalHours: medication.maxIntervalHours == null ? "" : String(medication.maxIntervalHours),
       scheduleTimes: medication.scheduleTimes ?? null,
+      courseDays: medication.courseDays == null ? "" : String(medication.courseDays),
     });
     setMedicationEditRevision(medication.revision);
     setEditingMedication(true);
@@ -546,7 +556,9 @@ function DoseHistoryRow({ dose, editing, disabled, onEdit, onCancel, onSave, onD
 function MedicationRow({ babyId, episodeId, medication, now, busy, onBusy, onChanged, onLog }: { babyId: string; episodeId: string; medication: SickMedication; now: number; busy: boolean; onBusy: (busy: boolean) => void; onChanged: () => Promise<void> | void; onLog?: (medicationId?: string) => void }) {
   const latest = medication.latestDose;
   const medicationSchedule = medicationIntervalText(medication);
-  const rowNext = medication.scheduleTimes?.length
+  const course = medicationCourse(medication, medication.doses, now);
+  const courseLabel = medicationCourseLabel(course);
+  const rowNext = !course?.finished && medication.scheduleTimes?.length
     ? nextScheduledDose(medication.scheduleTimes, latest?.givenAt ?? null, medication.createdAt, now)
     : null;
   const [expanded, setExpanded] = useState(false);
@@ -555,7 +567,7 @@ function MedicationRow({ babyId, episodeId, medication, now, busy, onBusy, onCha
       <div className="flex min-h-6 items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">
           <button type="button" aria-label={`Log ${medication.name}`} disabled={busy || !onLog} onClick={() => onLog?.(medication.id)} className="medication-name health-log-action min-h-6 min-w-0 max-w-full break-words text-left font-semibold leading-snug text-accent-strong underline-offset-4 hover:underline disabled:opacity-50">{medication.name}</button>
-          <span className="medication-schedule whitespace-nowrap text-[11px] font-normal text-muted">{rowNext ? `${medication.scheduleTimes!.length}× daily · next ${rowNext.time}` : [medication.doseText, medication.asNeeded ? "As needed" : medicationSchedule].filter(Boolean).join(" · ")}</span>
+          <span className="medication-schedule whitespace-nowrap text-[11px] font-normal text-muted">{courseLabel && <span className="medication-course font-semibold tabular-nums text-warm-brown">{courseLabel}</span>}{courseLabel && " · "}{rowNext ? `${medication.scheduleTimes!.length}× daily · next ${rowNext.time}` : [medication.doseText, medication.asNeeded ? "As needed" : medicationSchedule].filter(Boolean).join(" · ")}</span>
         </div>
         <button type="button" aria-label={`Dose history for ${medication.name}`} aria-expanded={expanded} aria-controls={`medication-history-${medication.id}`} onClick={() => setExpanded(value => !value)} className="medication-row-control flex min-h-6 min-w-8 shrink-0 items-center gap-1 rounded-lg px-1 text-right text-xs text-muted">
           <span aria-label={latest ? `Last given ${formatTime(latest.givenAt)}, ${formatElapsedSince(latest.givenAt, now)}` : "No doses logged"} className="medication-last-dose font-semibold tabular-nums">{latest ? <><span>{formatTime(latest.givenAt).replace(/ hrs$/, "")}</span><span aria-hidden="true" className="medication-dose-separator"> · </span><span className="medication-dose-elapsed">{formatElapsedSince(latest.givenAt, now)}</span></> : "No doses logged"}</span>

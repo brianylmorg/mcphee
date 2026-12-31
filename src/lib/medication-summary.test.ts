@@ -53,3 +53,10 @@ test("nothing logged and nothing scheduled gives no headline", () => {
   assert.equal(medicationSummary([med({ asNeeded: true, latestDose: null })], now).headline, null);
   assert.equal(medicationSummary([], now).headline, null);
 });
+
+test("a medicine whose course is done is never due", () => {
+  const doses = [{ givenAt: now - 30 * HOUR }, { givenAt: now - 10 * HOUR }];
+  const finished = med({ name: "Prednisolone", minIntervalHours: 24, courseDays: 2, doses, latestDose: doses[1] });
+  const summary = medicationSummary([finished, med({ name: "Saline drops", asNeeded: true, minIntervalHours: null, latestDose: { givenAt: now - 2 * HOUR } })], now);
+  assert.deepEqual(summary.headline, { name: "Saline drops", detail: "given 2h 0m ago", tone: "last" });
+});

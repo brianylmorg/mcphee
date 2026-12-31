@@ -42,7 +42,8 @@ export const SICK_MODE_SCHEMA_STATEMENTS = [
     revision INTEGER NOT NULL DEFAULT 1,
     removed_at INTEGER,
     removed_by TEXT,
-    schedule_times TEXT
+    schedule_times TEXT,
+    course_days INTEGER
   )`,
   `CREATE TABLE IF NOT EXISTS sick_mode_doses (
     id TEXT PRIMARY KEY,
@@ -75,6 +76,8 @@ const MEDICATION_ADDITIVE_COLUMNS = {
   removed_by: "TEXT",
   // Added 27 Dec 2026: JSON [{time:"HH:MM",dose}] for set-times medicines; NULL otherwise.
   schedule_times: "TEXT",
+  // Added 31 Dec 2026: course length in days ("7 days"); NULL when open-ended.
+  course_days: "INTEGER",
 } as const;
 
 export async function applySickModeSchema(db: SchemaExecutor): Promise<void> {

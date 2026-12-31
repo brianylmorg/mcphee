@@ -11,6 +11,7 @@ import {
 } from "@/lib/medication-entry";
 import { mutateSickMode } from "@/lib/sick-mode-client";
 import MedicationTimesFields, { disableScheduleTimes, enableScheduleTimes } from "@/components/MedicationTimesFields";
+import { MAX_COURSE_DAYS } from "@/lib/medication-course";
 
 type MedicationDraft = IdentifiedMedicationPrescriptionDraftInput & { key: string };
 
@@ -33,6 +34,7 @@ function emptyMedication(): MedicationDraft {
     asNeeded: true,
     minIntervalHours: "",
     maxIntervalHours: "",
+    courseDays: "",
   });
 }
 
@@ -71,6 +73,7 @@ export function hasUnsavedMedicationPrescription(drafts: MedicationPrescriptionD
     || draft.doseText.trim()
     || draft.minIntervalHours.trim()
     || draft.maxIntervalHours.trim()
+    || (draft.courseDays ?? "").trim()
     || !draft.asNeeded
   ));
 }
@@ -144,6 +147,10 @@ function MedicationFields({
           <input disabled={disabled} type="number" min={MIN_INTERVAL_HOURS} max={MAX_INTERVAL_HOURS} step="any" inputMode="decimal" value={draft.maxIntervalHours} onChange={(event) => onChange({ ...draft, maxIntervalHours: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong disabled:opacity-60" />
         </label>
       </div>}
+      <label className="mt-3 block text-xs font-medium text-warm-brown-light">
+        Course length (days, optional)
+        <input disabled={disabled} type="number" min={1} max={MAX_COURSE_DAYS} step={1} inputMode="numeric" value={draft.courseDays ?? ""} onChange={(event) => onChange({ ...draft, courseDays: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base tabular-nums text-warm-brown outline-none focus:border-accent-strong disabled:opacity-60" />
+      </label>
       {scheduleError && <p role="alert" className="mt-1 text-xs leading-snug text-danger">{scheduleError}</p>}
       <datalist id={`medication-prescription-suggestions-${draft.key}`}>
         {suggestions.map((name) => <option key={name} value={name} />)}

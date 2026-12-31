@@ -65,15 +65,16 @@ export async function seedFixture(name: FixtureName, client: Client): Promise<Fi
     insert(`INSERT INTO sick_mode_doses (id, medication_id, given_at, dose_text, given_by, request_id, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [randomUUID(), medicationId, now - hour, "2.5 ml", "Alex", randomUUID(), now - hour, now - hour]);
     // A real course has several medicines; the health card has to stay readable with them.
-    for (const [name, dose, asNeeded, every, doseAgo] of [
-      ["Ibuprofen", "2.5 ml", 1, 360, 3 * hour],
-      ["Amoxicillin", "5 ml", 0, 480, 2 * hour],
-      ["Cetirizine", "2 ml", 0, 1440, 9 * hour],
-      ["Saline drops", "2 drops", 1, null, 5 * hour],
+    // Amoxicillin is a 7-day course (8-hourly = 21 doses), so its row shows "Day 1 of 7 · 1/21".
+    for (const [name, dose, asNeeded, every, doseAgo, courseDays] of [
+      ["Ibuprofen", "2.5 ml", 1, 360, 3 * hour, null],
+      ["Amoxicillin", "5 ml", 0, 480, 2 * hour, 7],
+      ["Cetirizine", "2 ml", 0, 1440, 9 * hour, null],
+      ["Saline drops", "2 drops", 1, null, 5 * hour, null],
     ] as const) {
       const extraId = randomUUID();
-      insert(`INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [extraId, episodeId, name, dose, asNeeded, every, null, started, "Alex", started]);
+      insert(`INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, course_days, created_at, created_by, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [extraId, episodeId, name, dose, asNeeded, every, null, courseDays, started, "Alex", started]);
       insert(`INSERT INTO sick_mode_doses (id, medication_id, given_at, dose_text, given_by, request_id, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [randomUUID(), extraId, now - doseAgo, dose, "Alex", randomUUID(), now - doseAgo, now - doseAgo]);
     }

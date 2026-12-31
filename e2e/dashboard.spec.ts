@@ -78,6 +78,8 @@ for (const name of fixtureNames) {
         await page.screenshot({ path: ".verify/shots/sick-meds-collapsed.png", clip: { x: 0, y: 0, width: 390, height: Math.min(milkTop + 330, 1400) } });
         await medicines.locator("summary").click();
         await expect(health.getByRole("button", { name: "Log Paracetamol", exact: true })).toBeVisible();
+        // A medicine with a course length shows which day it is on and the doses done.
+        await expect(health.locator("[data-medication-row]").filter({ hasText: "Amoxicillin" }).locator(".medication-course")).toHaveText(/^Day [12] of 7 · 1\/21$/);
         await page.screenshot({ path: ".verify/shots/sick-meds-expanded.png", clip: { x: 0, y: 0, width: 390, height: 1100 } });
         await expect(health.getByRole("button", { name: "Dose history for Paracetamol" })).toContainText(/\d/);
         // Logging a dose starts from the prescription's own dose, ready to save.
@@ -113,10 +115,13 @@ for (const name of fixtureNames) {
         await rx.getByRole("button", { name: "Add time" }).click();
         await expect(rx.getByLabel("Time 2", { exact: true })).toHaveValue("12:00");
         await rx.getByLabel("Dose at time 2").fill("Atrovent 1 ml + saline 2 ml");
+        await rx.getByLabel("Course length (days, optional)").fill("5");
         await page.screenshot({ path: ".verify/shots/medication-set-times.png" });
         await rx.getByRole("button", { name: "Save medication" }).click();
         await expect(rx).toBeHidden();
         await expect(health).toContainText(/2× daily · next (08|12):00/);
+        // 5 days × 2 times, none given yet.
+        await expect(health).toContainText("0/10 · 2× daily");
       } else if (name === "childcare-checked-in") {
         const status = page.getByRole("button", { name: "Childcare status: in childcare" });
         await expect(status).toBeVisible();

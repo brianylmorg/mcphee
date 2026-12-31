@@ -80,6 +80,7 @@ test("prescription retries retain a cryptographic request identity across handof
     asNeeded: true,
     minIntervalHours: 4,
     maxIntervalHours: 6,
+    courseDays: null,
   });
 });
 

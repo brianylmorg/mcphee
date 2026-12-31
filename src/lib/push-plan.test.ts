@@ -153,3 +153,9 @@ test("set-times medicines push at each time with that time's dose, and not overn
   const night = { ...neb, latestDose: { id: "d4", givenAt: at("20:05"), givenBy: "Alex" } };
   assert.deepEqual(planPushes(input({ now: at("23:30"), medications: [night] })), []);
 });
+
+test("a medicine whose course is done stops pushing", () => {
+  const augmentin = med({ courseDays: 7, doseCount: 28, firstGivenAt: at("08:00") - 6 * 24 * HOUR });
+  assert.deepEqual(planPushes(input({ medications: [augmentin], now: at("14:30") })), []);
+  assert.equal(planPushes(input({ medications: [{ ...augmentin, doseCount: 27 }], now: at("14:30") })).length, 1);
+});

@@ -1,6 +1,7 @@
 import { MILK_DUE_FROM_MS, MILK_PAST_FROM_MS, MILK_STALE_FROM_MS } from "./milk-hint";
 import type { NapHint } from "./sleep-windows";
 import { nextScheduledDose, type ScheduleSlot } from "./medication-schedule";
+import { medicationCourseFromCount } from "./medication-course";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -26,6 +27,10 @@ export type PushMedication = {
   /** Set-times schedule; pushes follow its times instead of an interval. */
   scheduleTimes?: readonly ScheduleSlot[] | null;
   createdAt?: number;
+  /** Course length in days; once the course is done the medicine stops pushing. */
+  courseDays?: number | null;
+  doseCount?: number;
+  firstGivenAt?: number | null;
   latestDose: { id: string; givenAt: number; givenBy: string | null } | null;
 };
 
@@ -119,6 +124,8 @@ function feedPush(input: PushPlanInput): PlannedPush | null {
 function medicationPushes(input: PushPlanInput): PlannedPush[] {
   const pushes: PlannedPush[] = [];
   for (const med of input.medications) {
+    // A finished course (every dose given, B 31 Dec 2026) no longer pushes.
+    if (med.courseDays != null && medicationCourseFromCount(med, med.doseCount ?? 0, med.firstGivenAt ?? null, input.now)?.finished) continue;
     if (med.scheduleTimes?.length) {
       // Set times push at each time and again if still not given 30 min later; none between times once given.
       const next = nextScheduledDose(med.scheduleTimes, med.latestDose?.givenAt ?? null, med.createdAt ?? 0, input.now);
