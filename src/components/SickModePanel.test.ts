@@ -590,6 +590,16 @@ test("entered intervals read as a cadence, one value, or a preserved range", () 
   assert.equal(medicationIntervalText({ asNeeded: true, minIntervalHours: null, maxIntervalHours: null }), null);
 });
 
+test("a long dose text wraps inside the medication row instead of overflowing", () => {
+  const data = activeResponse();
+  data.medications = [medication(1, { name: "Nebulizer", doseText: "Atrovent 1ml + Pulmicort 1 ampoule / Atrovent 1ml + saline 2ml", asNeeded: true, minIntervalHours: null, maxIntervalHours: null })];
+  const html = renderToStaticMarkup(createElement(SickModePanel, { babyId: "baby-1", data, onRefresh: () => undefined }));
+  const schedule = html.match(/class="(medication-schedule[^"]*)"/)?.[1] ?? "";
+  assert.doesNotMatch(schedule, /whitespace-nowrap/);
+  assert.match(schedule, /break-words/);
+  assert.match(schedule, /min-w-0/);
+});
+
 test("a scheduled min-only medication shows Every 6h in the compact row and details", () => {
   const data = activeResponse();
   data.medications = [medication(1, { name: "Paracetamol", asNeeded: false, minIntervalHours: 6, maxIntervalHours: null })];
