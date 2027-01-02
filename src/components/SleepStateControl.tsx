@@ -23,6 +23,8 @@ type SleepStateControlProps = {
   napHintInput?: Omit<Parameters<typeof napHint>[0], "now"> | null;
   /** While asleep in a daytime nap: how long to aim for so the day ends inside the age guide. */
   napTarget?: NapTarget | null;
+  /** While asleep at night: the night plan's next bottle, e.g. "01:00 bottle · 120 ml". */
+  nightTarget?: string | null;
 };
 
 const SCENES = {
@@ -109,7 +111,7 @@ function rolesFor(current: SleepState, otherRole: Role, currentRole: Role = "cur
  * the chosen scene takes the stage and the scene just left comes back round
  * from the right as the new peek, so the carousel always moves leftwards.
  */
-export function SleepStateControl({ state, since = null, elapsedLabel, disabled, compact = false, onSelect, napHintInput = null, napTarget = null }: SleepStateControlProps) {
+export function SleepStateControl({ state, since = null, elapsedLabel, disabled, compact = false, onSelect, napHintInput = null, napTarget = null, nightTarget = null }: SleepStateControlProps) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
@@ -150,7 +152,7 @@ export function SleepStateControl({ state, since = null, elapsedLabel, disabled,
       [formatClock(awakeSince + hint.fromMs), formatClock(awakeSince + hint.toMs)])
     : null;
   const targetCopy = state === "sleeping" && napTarget && since != null ? napTargetCopy(napTarget, since) : null;
-  const underTimer = zoneClock ?? targetCopy?.text ?? null;
+  const underTimer = zoneClock ?? targetCopy?.text ?? (state === "sleeping" ? nightTarget : null) ?? null;
 
   return (
     <div

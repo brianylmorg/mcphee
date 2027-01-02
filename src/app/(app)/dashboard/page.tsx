@@ -18,7 +18,7 @@ import { ageDaytimeSleepGuide, ageMaxDaytimeSleepMs, ageWakeWindowGuide, calcula
 import { SleepStateControl } from "@/components/SleepStateControl";
 import { SleepBlipControl } from "@/components/SleepBlipControl";
 import { NightPlanSummary } from "@/components/NightPlanSummary";
-import { computeNightPlan, currentNightSlot, type NightPlanInputs } from "@/lib/night-plan";
+import { computeNightPlan, currentNightSlot, nextNightTargetText, type NightPlanInputs } from "@/lib/night-plan";
 import { NightBlipsSummary } from "@/components/NightBlipsSummary";
 import { blipEndingFromDetails, blipsInSleep, formatBlipDuration, nightBlipSummaries, SLEEP_BLIP_CONTROL_VISIBLE, type BlipSettledBy, type NightFeed, type SleepBlip, type SleepBlipUndoToken } from "@/lib/sleep-blips";
 import { DailyNapSummary } from "@/components/DailyNapSummary";
@@ -348,6 +348,7 @@ export default function DashboardPage() {
     sleeps: sleepActivities, feeds: nightFeeds, weights: recentWeights, isSick: isSickNow, now: nightPlanNow,
   }), [sleepActivities, nightFeeds, recentWeights, isSickNow, nightPlanNow]);
   const nightSlot = currentNightSlot({ sleeps: sleepActivities, now: nightPlanNow });
+  const nightTargetText = nextNightTargetText(nightPlan, { sleeps: sleepActivities, feeds: nightFeeds, now: nightPlanNow });
   const nightSize = nightSlot ? nightPlan.slots[nightSlot] : undefined;
   const planBottleMl = nightPlan.status === "ready" && nightSize
     && ["active", "usual", "locked"].includes(nightSize.mode) && (nightSize.tonightMl ?? 0) > 0
@@ -2048,6 +2049,7 @@ export default function DashboardPage() {
             disabled={isChangingSleepState}
             onSelect={handleSleepTransition}
             napTarget={currentNapTarget}
+            nightTarget={nightTargetText}
             napHintInput={sleepState.state === "awake" ? {
               current: (() => {
                 const current = currentWakeWindow(sleepActivities, Date.now());
@@ -2762,7 +2764,7 @@ export default function DashboardPage() {
                   <NapZonesSummary normal={normalNapZones} sick={sickNapZones} normalNaps={normalNapLengthZones} sickNaps={sickNapLengthZones} initialView={isSickNow ? "sick" : "usual"} ageGuide={ageGuide} ageLabel={baby?.birth_date ? formatAge(baby.birth_date, { compact: true }) : null} />
                 </div>
               </section>
-              <section className="mt-6 border-t border-border pt-5" aria-label="Night blips">
+              <section className="mt-6 border-t border-border pt-5" aria-label="Night feeds">
                 <NightPlanSummary plan={nightPlan} />
                 <NightBlipsSummary nights={nightBlipSummaries(sleepActivities, sleepBlips, Date.now(), 14, Date.now() - 14 * 86400_000, nightFeeds)} />
               </section>

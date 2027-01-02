@@ -152,12 +152,17 @@ for (const name of fixtureNames) {
         await expect(card).toBeVisible();
         await expect(card.getByRole("button", { name: "Start a blip (crying in his sleep)" })).toHaveCount(0);
         await expect(card).not.toContainText("this sleep");
+        // Night plan target under the timer while asleep at night (the fixture's sleep is a night sleep 18:00-06:59 SGT).
+        const sgtHour = new Date(Date.now() + 8 * 3_600_000).getUTCHours();
+        const target = card.getByText(/bottle · \d+ ml|settle first/);
+        if (sgtHour >= 18 || sgtHour < 4) await expect(target).toContainText("01:00 bottle · 120 ml");
+        else if (sgtHour >= 7) await expect(target).toHaveCount(0);
         await mkdir(".verify/shots", { recursive: true });
         await page.screenshot({ path: ".verify/shots/asleep-blips-hidden.png", fullPage: true });
         await page.getByRole("button", { name: "View wake window and nap charts" }).click();
-        const nights = page.getByRole("region", { name: "Night blips" });
+        const nights = page.getByRole("region", { name: "Night feeds" });
         await expect(nights.getByRole("heading", { name: "Night plan", exact: true })).toBeVisible();
-        await expect(nights).toContainText("3 blips");
+        await expect(nights).toContainText("1 feed · 120 ml");
         await nights.scrollIntoViewIfNeeded();
         await page.screenshot({ path: ".verify/shots/asleep-blips-chart.png" });
         await nights.getByRole("heading", { name: "Night plan", exact: true }).evaluate(element => element.scrollIntoView({ block: "center" }));

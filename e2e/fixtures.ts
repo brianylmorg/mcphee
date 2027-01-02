@@ -110,6 +110,11 @@ export async function seedFixture(name: FixtureName, client: Client): Promise<Fi
         activity("sleepblip", at, { ending: i === 0 ? "self" : "us" }, at + 4 * 60_000);
       }
     }
+    // One 00:30 bottle inside each of the last five nights, so the night plan is ready
+    // (the 01:00 slot stays locked at its usual 120 ml: one weight only) and day milk stays >= 700.
+    for (let daysAgo = 5; daysAgo >= 1; daysAgo--) {
+      activity("bottlefeed", midnight - daysAgo * day + 30 * 60_000, { amount: 120, milkType: "formula" });
+    }
     // Asleep now, starting after today's last logged nap ended.
     activity("sleep", now - Math.min(10 * 60_000, Math.floor(elapsed * 0.2)), {});
   }
