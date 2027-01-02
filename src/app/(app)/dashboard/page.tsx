@@ -1757,15 +1757,6 @@ export default function DashboardPage() {
     && !(activeSickSummary && isSelectedMilkToday);
   const milkOverMl = milkOverExpected ? Math.round(selectedMilkSummary.totalMl - (selectedExpectedMilkMl ?? 0)) : 0;
   const milkExpectedMarkPercent = milkOverExpected ? ((selectedExpectedMilkMl ?? 0) / selectedMilkSummary.totalMl) * 100 : 100;
-  // Whole percentages; when the day is only breastmilk + formula they add to 100.
-  const breastmilkPercent = selectedMilkSummary.totalMl > 0
-    ? Math.round(selectedMilkSummary.breastmilkMl / selectedMilkSummary.totalMl * 100)
-    : 0;
-  const formulaPercent = selectedMilkSummary.totalMl <= 0
-    ? 0
-    : selectedMilkSummary.breastmilkMl + selectedMilkSummary.formulaMl === selectedMilkSummary.totalMl
-      ? 100 - breastmilkPercent
-      : Math.round(selectedMilkSummary.formulaMl / selectedMilkSummary.totalMl * 100);
   const earliestMilkDate = milkHistory[0]?.date ?? todayDateKey;
   const canGoToPreviousMilkDay = activeMilkDate > earliestMilkDate;
   const canGoToNextMilkDay = activeMilkDate < todayDateKey;
@@ -2222,16 +2213,19 @@ export default function DashboardPage() {
               <span className="glance-value-unit text-warm-brown-light">ml</span>
             </div>
             <div className="border-l border-border pl-4 text-right">
-              <p className="text-sm text-muted">{activeSickSummary && isSelectedMilkToday ? "Usual daily" : "Expected"}</p>
+              <p className="text-sm text-muted">Expected</p>
               <p className="font-display text-xl tabular-nums text-warm-brown">
                 {selectedExpectedMilkMl ? selectedExpectedMilkMl + " ml" : "-- ml"}
               </p>
             </div>
           </div>
 
-          <p className="milk-breakdown mt-1 text-sm leading-snug text-muted">
-            {selectedMilkSummary.breastmilkMl} ml breastmilk ({breastmilkPercent}%) + {selectedMilkSummary.formulaMl} ml formula ({formulaPercent}%){activeSickSummary && isSelectedMilkToday ? "" : " consumed"}
-          </p>
+          <div className={`milk-breakdown mt-1 text-sm leading-snug text-muted ${activeSickSummary && isSelectedMilkToday ? "" : "flex items-center justify-between gap-3"}`}>
+            <span>{selectedMilkSummary.breastmilkMl} ml breast milk · {selectedMilkSummary.formulaMl} ml formula</span>
+            {!(activeSickSummary && isSelectedMilkToday) && (milkOverExpected
+              ? <span className="shrink-0 text-right font-semibold tabular-nums text-success">{milkPercent}% · +{milkOverMl} ml</span>
+              : <span className="shrink-0 text-right tabular-nums">{selectedExpectedMilkMl ? milkProgress + "%" : "Target pending"}</span>)}
+          </div>
           {activeSickSummary && isSelectedMilkToday && !activeSickSummary.todayFeedDataAvailable && (
             <p className="mt-1 text-xs font-medium text-muted">No consumed feeds logged yet today.</p>
           )}
@@ -2253,12 +2247,6 @@ export default function DashboardPage() {
                 <div className="h-full rounded-full bg-terracotta transition-[width]" style={{ width: selectedExpectedMilkMl ? milkProgress + "%" : "0%" }} />
               )}
             </div>
-            <div className="mt-2 flex items-center justify-between text-sm text-muted">
-              <span>Total for day</span>
-              {milkOverExpected
-                ? <span className="font-semibold tabular-nums text-success">{milkPercent}% · +{milkOverMl} ml</span>
-                : <span>{selectedExpectedMilkMl ? milkProgress + "%" : "Target pending"}</span>}
-            </div>
           </>}
 
           <div className="milk-comparison mt-2 flex items-center justify-between gap-3">
@@ -2266,13 +2254,13 @@ export default function DashboardPage() {
               <span className="text-base font-semibold tabular-nums text-warm-brown">{comparisonMilkSummary?.asOfNowMl ?? 0} ml</span>
               {comparisonDelta && (
                 <span
-                  title="Today vs this reference: volume and percent difference"
+                  title={`${comparisonDelta.ml} vs this reference`}
                   className={`ml-1.5 inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-xs font-semibold tabular-nums ${deltaBadgeClass(comparisonDelta.pct)}`}
                 >
-                  {comparisonDelta.ml} · {comparisonDelta.pct}
+                  {comparisonDelta.pct}
                 </span>
               )}{" "}
-              <span className="whitespace-nowrap">as of {milkHistoryCutoffLabel} {comparisonMilkDateLabel}</span>
+              <span className="whitespace-nowrap">· {comparisonMilkDateLabel} by {milkHistoryCutoffLabel}</span>
             </p>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -2304,13 +2292,13 @@ export default function DashboardPage() {
                 <span className="text-base font-semibold tabular-nums text-warm-brown">{asOfMedianMl == null ? "--" : asOfMedianMl} ml</span>
                 {medianDelta && (
                   <span
-                    title="Today vs this reference: volume and percent difference"
+                    title={`${medianDelta.ml} vs this reference`}
                     className={`ml-1.5 inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-xs font-semibold tabular-nums ${deltaBadgeClass(medianDelta.pct)}`}
                   >
-                    {medianDelta.ml} · {medianDelta.pct}
+                    {medianDelta.pct}
                   </span>
                 )}{" "}
-                7-day median · <span className="whitespace-nowrap">same time{medianDataDayCountLabel}</span>
+                <span className="whitespace-nowrap">· 7-day median{medianDataDayCountLabel}</span>
               </p>
               <button
                 type="button"

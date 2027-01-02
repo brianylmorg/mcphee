@@ -74,6 +74,10 @@ function formatMl(value: number | null): string {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} ml`;
 }
 
+function formatVisibleMl(value: number | null): string {
+  return formatMl(value).replace(/ ml$/, "");
+}
+
 export default function SickMilkProgress({
   consumedMl,
   baselineMl,
@@ -132,9 +136,9 @@ export default function SickMilkProgress({
         )}
       </div>
       <div role="list" aria-label="Full-day milk guide values" className="milk-threshold-legend mt-2 grid grid-cols-3 gap-x-1 text-[11px] leading-[14px] text-muted">
-        <span role="listitem" className="min-w-0" aria-label={`50% full-day baseline ${formatMl(model.threshold?.valueMl ?? null)}`}><span className="font-medium text-danger">50%</span><span className="tabular-nums"> · {formatMl(model.threshold?.valueMl ?? null)}</span></span>
-        <span role="listitem" className="min-w-0 text-center" aria-label={`${baselineLabel} ${formatMl(model.baseline?.valueMl ?? null)}`}><span className="font-medium text-warning">{baselineKind === "manual" ? "Manual" : "Median"}</span><span className="tabular-nums"> · {formatMl(model.baseline?.valueMl ?? null)}</span></span>
-        <span role="listitem" className="min-w-0 text-right" aria-label={`Expected weight estimate ${formatMl(model.expected?.valueMl ?? null)}`}><span className="font-medium text-info">Expected</span><span className="tabular-nums"> · {formatMl(model.expected?.valueMl ?? null)}</span></span>
+        <span role="listitem" className="min-w-0" aria-label={`50% full-day baseline ${formatMl(model.threshold?.valueMl ?? null)}`}><span className="font-medium text-danger">50%</span><span className="tabular-nums"> · {formatVisibleMl(model.threshold?.valueMl ?? null)}</span></span>
+        <span role="listitem" className="min-w-0 text-center" aria-label={`${baselineLabel} ${formatMl(model.baseline?.valueMl ?? null)}`}><span className="font-medium text-warning">{baselineKind === "manual" ? "Manual" : "Median"}</span><span className="tabular-nums"> · {formatVisibleMl(model.baseline?.valueMl ?? null)}</span></span>
+        <span role="listitem" className="min-w-0 text-right" aria-label={`Expected weight estimate ${formatMl(model.expected?.valueMl ?? null)}`}><span className="font-medium text-info">Expected</span><span className="tabular-nums"> · {formatVisibleMl(model.expected?.valueMl ?? null)}</span></span>
         <details className="col-span-3 text-left text-[11px] leading-[14px]">
           <summary className="cursor-pointer font-medium text-muted">Full-day guides · today is still in progress</summary>
           <p className="mt-1 leading-relaxed">The pre-sick baseline is frozen from up to 7 completed Singapore days before this episode, or the approved manual amount. The 50% mark is half that baseline. Expected uses the latest recorded weight × 150 ml/kg/day; it is an estimate, not a prescribed requirement or an automatic emergency verdict for a partial day.</p>

@@ -45,14 +45,14 @@ test("coincident baseline and expected remain separate accessible markers at the
   assert.match(html, /data-milk-marker="baseline"[^>]+left:100%/);
   assert.match(html, /data-milk-marker="expected"[^>]+left:100%/);
   assert.match(html, /aria-label="Pre-sick median 800 ml"/);
-  assert.match(html, />Median<\/span><span class="tabular-nums"> · 800 ml/);
+  assert.match(html, />Median<\/span><span class="tabular-nums"> · 800<\/span>/);
   assert.match(html, /aria-label="Expected weight estimate 800 ml"/);
 });
 
 test("manual frozen baseline is labelled honestly", () => {
   const html = renderToStaticMarkup(createElement(SickMilkProgress, { consumedMl: 100, baselineMl: 800, expectedMl: 1125, baselineKind: "manual" }));
   assert.match(html, /Approved manual baseline/);
-  assert.match(html, />Manual<\/span><span class="tabular-nums"> · 800 ml/);
+  assert.match(html, />Manual<\/span><span class="tabular-nums"> · 800<\/span>/);
   assert.doesNotMatch(html, /Pre-sick median/);
 });
 
