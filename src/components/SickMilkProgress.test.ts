@@ -68,3 +68,11 @@ test("healing plus signs float up past the median only once consumption passes i
   assert.ok(lefts.every((left) => left >= 71.1 && left <= 80), `pluses stay over the past-median stretch: ${lefts}`);
   assert.doesNotMatch(render(900, null), /milk-heal/, "no median, no pluses");
 });
+
+test("the excess past the median uses the normal milk bonus bar styling", () => {
+  const render = (consumedMl: number) => renderToStaticMarkup(createElement(SickMilkProgress, { consumedMl, baselineMl: 800, expectedMl: 1125, baselineKind: "calculated" }));
+  const over = render(900); // baseline at 71.111%, consumed at 80%
+  assert.match(over, /<div data-milk-excess="" aria-hidden="true" class="milk-bonus absolute inset-y-0 rounded-r-full" style="left:71\.111%;width:8\.889%"><\/div>/);
+  assert.doesNotMatch(render(800), /data-milk-excess/);
+  assert.doesNotMatch(render(799), /data-milk-excess/);
+});

@@ -103,6 +103,14 @@ export default function SickMilkProgress({
         aria-label={`Today ${model.consumedMl} ml; 50% full-day baseline ${formatMl(model.threshold?.valueMl ?? null)}; ${baselineLabel.toLowerCase()} ${formatMl(model.baseline?.valueMl ?? null)}; expected weight estimate ${formatMl(model.expected?.valueMl ?? null)}`}
       >
         <div className="h-full rounded-full bg-terracotta transition-[width]" style={{ width: `${model.consumedPercent}%` }} />
+        {model.baseline && model.overBaseline ? (
+          <div
+            data-milk-excess=""
+            aria-hidden="true"
+            className="milk-bonus absolute inset-y-0 rounded-r-full"
+            style={{ left: `${model.baseline.positionPercent}%`, width: `${Math.round(Math.max(0, model.consumedPercent - model.baseline.positionPercent) * 1000) / 1000}%` }}
+          />
+        ) : null}
         {model.threshold && (
           <span
             data-milk-marker="threshold"

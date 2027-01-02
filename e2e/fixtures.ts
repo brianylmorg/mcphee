@@ -52,14 +52,15 @@ export async function seedFixture(name: FixtureName, client: Client): Promise<Fi
     activity("diaper", Math.floor(midnight + elapsed * 0.9), { peeUnits: 0, poop: "yes", notes: "Stool: normal, yellow" });
   }
   if (name === "sick-episode") {
+    // The frozen median (540 ml) sits below the fixture's 600 ml today, so the bar shows the green excess and healing pluses.
     const episodeId = randomUUID();
     const medicationId = randomUUID();
     const started = now - day;
     const sourceDays = Array.from({ length: 7 }, (_, i) => ({
-      date: new Date(midnight - (i + 1) * day + 8 * hour).toISOString().slice(0, 10), totalMl: 600,
+      date: new Date(midnight - (i + 1) * day + 8 * hour).toISOString().slice(0, 10), totalMl: 540,
     }));
     insert(`INSERT INTO sick_mode_episodes (id, baby_id, started_at, baseline_daily_ml, baseline_kind, baseline_available_day_count, baseline_source_days, created_at, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [episodeId, babyId, started, 600, "calculated", 7, JSON.stringify(sourceDays), started, "Alex"]);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [episodeId, babyId, started, 540, "calculated", 7, JSON.stringify(sourceDays), started, "Alex"]);
     insert(`INSERT INTO sick_mode_medications (id, episode_id, name, dose_text, as_needed, min_interval_minutes, max_interval_minutes, created_at, created_by, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [medicationId, episodeId, "Paracetamol", "2.5 ml", 1, 360, null, started, "Alex", started]);
     insert(`INSERT INTO sick_mode_doses (id, medication_id, given_at, dose_text, given_by, request_id, created_at, updated_at)
