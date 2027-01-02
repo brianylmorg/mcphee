@@ -553,6 +553,10 @@ body header,
   margin-top: 5px;
   height: 6px;
 }
+/* Room for the healing plus signs to rise without crossing the breakdown line. */
+[data-care-overview="true"] .milk-progress[data-healing] {
+  margin-top: 20px;
+}
 [data-care-overview="true"] .milk-threshold-legend {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 5px;
@@ -1187,6 +1191,26 @@ html:not([data-care-mode="sick"])[data-theme="dark"] .sb-smoke-rise { filter: no
   0% { transform: translate(0, 0) rotate(var(--rot)) scaleX(0.4); opacity: 1; }
   45% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scaleX(1.4); opacity: 1; }
   100% { transform: translate(calc(var(--dx) * 1.3), calc(var(--dy) * 0.55 + 10px)) rotate(var(--rot)) scaleX(0.5); opacity: 0; }
+}
+/* Sick mode past the pre-sick median: healing plus signs drift up off the bar and fade. */
+.milk-heal-plus {
+  position: absolute;
+  bottom: 2px;
+  margin-left: -0.3em;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 6px rgb(var(--rgb-success) / 0.6), 0 0 1px rgb(var(--rgb-success));
+  opacity: 0;
+  animation: milk-heal-rise 2.4s ease-out infinite;
+}
+@keyframes milk-heal-rise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  60% { opacity: 0.9; }
+  100% { transform: translateY(-20px) scale(1.05); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .milk-heal-plus { animation: none; display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .milk-bonus,

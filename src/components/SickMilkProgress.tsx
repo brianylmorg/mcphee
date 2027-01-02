@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 type Marker = {
   valueMl: number;
   positionPercent: number;
@@ -10,6 +12,8 @@ export type SickMilkProgressModel = {
   threshold: Marker | null;
   baseline: Marker | null;
   expected: Marker | null;
+  /** Past the pre-sick (or manual) median: healing plus signs float up from the part of the bar past it. */
+  overBaseline: boolean;
 };
 
 function positiveNumber(value: number | null | undefined): number | null {
@@ -45,7 +49,24 @@ export function buildSickMilkProgressModel({
     threshold: threshold == null ? null : { valueMl: threshold, positionPercent: position(threshold, scaleMaxMl) },
     baseline: baseline == null ? null : { valueMl: baseline, positionPercent: position(baseline, scaleMaxMl) },
     expected: expected == null ? null : { valueMl: expected, positionPercent: position(expected, scaleMaxMl) },
+    overBaseline: baseline != null && consumed > baseline,
   };
+}
+
+// Healing plus signs (B, 2 Jan 2027): [position across the past-median stretch 0–1, delay ms, duration ms, size px].
+const HEAL_PLUSES: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0.1, 0, 2200, 16], [0.55, 700, 2600, 14], [0.3, 1400, 2400, 15], [0.85, 350, 2300, 13],
+  [0.45, 1800, 2700, 16], [0.7, 1050, 2100, 14], [0.2, 2300, 2500, 13],
+];
+
+/** Plus signs that drift up and fade above the bar past the median, like a heal over time. */
+export function MilkHealPlus({ fromPercent, toPercent }: { fromPercent: number; toPercent: number }) {
+  const span = Math.max(0, toPercent - fromPercent);
+  return <span aria-hidden="true" data-milk-heal="" className="milk-heal pointer-events-none absolute inset-0 z-10">
+    {HEAL_PLUSES.map(([at, delay, duration, size], index) => (
+      <span key={index} className="milk-heal-plus text-success" style={{ left: `${fromPercent + span * at}%`, fontSize: size + "px", animationDelay: -delay + "ms", animationDuration: duration + "ms" } as CSSProperties}>+</span>
+    ))}
+  </span>;
 }
 
 function formatMl(value: number | null): string {
@@ -72,7 +93,8 @@ export default function SickMilkProgress({
   return (
     <>
       <div
-        className="milk-progress relative mt-3 h-2 rounded-full bg-cream"
+        data-healing={model.overBaseline ? "" : undefined}
+        className={`milk-progress relative ${model.overBaseline ? "mt-6" : "mt-3"} h-2 rounded-full bg-cream`}
         data-scale-max-ml={model.scaleMaxMl}
         aria-label={`Today ${model.consumedMl} ml; 50% full-day baseline ${formatMl(model.threshold?.valueMl ?? null)}; ${baselineLabel.toLowerCase()} ${formatMl(model.baseline?.valueMl ?? null)}; expected weight estimate ${formatMl(model.expected?.valueMl ?? null)}`}
       >
@@ -97,6 +119,7 @@ export default function SickMilkProgress({
             style={{ left: `${model.baseline.positionPercent}%` }}
           />
         )}
+        {model.baseline && model.overBaseline ? <MilkHealPlus fromPercent={model.baseline.positionPercent} toPercent={model.consumedPercent} /> : null}
         {model.expected && (
           <span
             data-milk-marker="expected"

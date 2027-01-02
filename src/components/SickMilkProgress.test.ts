@@ -55,3 +55,16 @@ test("manual frozen baseline is labelled honestly", () => {
   assert.match(html, />Manual<\/span><span class="tabular-nums"> · 800 ml/);
   assert.doesNotMatch(html, /Pre-sick median/);
 });
+
+test("healing plus signs float up past the median only once consumption passes it", () => {
+  const render = (consumedMl: number, baselineMl: number | null = 800) => renderToStaticMarkup(createElement(SickMilkProgress, { consumedMl, baselineMl, expectedMl: 1125, baselineKind: "calculated" }));
+  assert.equal(buildSickMilkProgressModel({ consumedMl: 800, baselineMl: 800, expectedMl: 1125 }).overBaseline, false);
+  assert.equal(buildSickMilkProgressModel({ consumedMl: 801, baselineMl: 800, expectedMl: 1125 }).overBaseline, true);
+  assert.doesNotMatch(render(800), /milk-heal/);
+  const over = render(900); // baseline at 71.111%, consumed at 80%
+  assert.match(over, /aria-hidden="true" data-milk-heal=""/);
+  assert.equal((over.match(/class="milk-heal-plus text-success"/g) ?? []).length, 7);
+  const lefts = [...over.matchAll(/milk-heal-plus[^>]*left:([\d.]+)%/g)].map((m) => Number(m[1]));
+  assert.ok(lefts.every((left) => left >= 71.1 && left <= 80), `pluses stay over the past-median stretch: ${lefts}`);
+  assert.doesNotMatch(render(900, null), /milk-heal/, "no median, no pluses");
+});
