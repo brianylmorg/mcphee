@@ -1,5 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 
+export function isLongQuantity(quantity: string): boolean {
+  return quantity.length > 24;
+}
+
 export interface ActivityTimelineCardProps {
   title: string;
   when: string;
@@ -42,6 +46,7 @@ export default function ActivityTimelineCard({
   readOnly = false,
   onEdit,
 }: ActivityTimelineCardProps) {
+  const longQuantity = quantity != null && isLongQuantity(quantity);
   // Shared row content. Read-only markers render it without any action chrome.
   const body = (
     <>
@@ -54,10 +59,13 @@ export default function ActivityTimelineCard({
           >
             {title}
           </span>
-          {quantity && (
+          {quantity && !longQuantity && (
             <span className="max-w-[50%] shrink-0 break-words text-right text-sm font-medium tabular-nums text-warm-brown">{quantity}</span>
           )}
         </span>
+        {longQuantity && (
+          <span className="mt-0.5 block pl-6 break-words text-sm text-warm-brown">{quantity}</span>
+        )}
         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pl-6 text-xs text-muted">
           <span className="font-medium tabular-nums text-warm-brown-light">
             {elapsed ? `${when} · ${elapsed}` : when}

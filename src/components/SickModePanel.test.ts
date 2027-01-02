@@ -174,6 +174,7 @@ test("compact health overview retains readings, all three diapers, all medicatio
   assert.match(html, /health-readings.*grid-cols-2/);
   assert.match(html, />38.1 °C/);
   assert.match(html, /Last measured/);
+  assert.match(html, /Last measured <span class="whitespace-nowrap">[^<]+<\/span>/);
   assert.match(html, /Overdue/);
   assert.match(html, /ear/);
   assert.match(html, /4 units/);

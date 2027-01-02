@@ -4,7 +4,27 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Milk } from "lucide-react";
 
-import ActivityTimelineCard from "./ActivityTimelineCard";
+import ActivityTimelineCard, { isLongQuantity } from "./ActivityTimelineCard";
+
+test("activity card keeps short quantities in the title row", () => {
+  assert.equal(isLongQuantity("150 ml"), false);
+  const html = renderToStaticMarkup(createElement(ActivityTimelineCard, {
+    icon: Milk, title: "Bottlefeed", when: "10:30 hrs", quantity: "150 ml", onEdit: () => {},
+  }));
+  assert.match(html, /max-w-\[50%\][^>]*>150 ml<\/span>/);
+  assert.doesNotMatch(html, /pl-6[^>]*>150 ml/);
+});
+
+test("activity card puts long quantities on an indented line below the title", () => {
+  const quantity = "Atrovent 1ml + Pulmicort 1 ampoule / Atrovent 1ml + saline 2ml";
+  assert.equal(isLongQuantity(quantity), true);
+  const html = renderToStaticMarkup(createElement(ActivityTimelineCard, {
+    icon: Milk, title: "Nebuliser", when: "10:30 hrs", quantity, onEdit: () => {},
+  }));
+  assert.match(html, /mt-0\.5 block pl-6 break-words text-sm text-warm-brown/);
+  assert.ok(html.includes(`>${quantity}</span>`));
+  assert.doesNotMatch(html, /max-w-\[50%\][^>]*Atrovent/);
+});
 
 test("activity card consolidates into a compact two-line summary", () => {
   const html = renderToStaticMarkup(

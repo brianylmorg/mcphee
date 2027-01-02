@@ -2230,7 +2230,7 @@ export default function DashboardPage() {
           </div>
 
           <p className="milk-breakdown mt-1 text-sm leading-snug text-muted">
-            {selectedMilkSummary.breastmilkMl}ml breastmilk ({breastmilkPercent}%) + {selectedMilkSummary.formulaMl}ml formula ({formulaPercent}%){activeSickSummary && isSelectedMilkToday ? "" : " consumed"}
+            {selectedMilkSummary.breastmilkMl} ml breastmilk ({breastmilkPercent}%) + {selectedMilkSummary.formulaMl} ml formula ({formulaPercent}%){activeSickSummary && isSelectedMilkToday ? "" : " consumed"}
           </p>
           {activeSickSummary && isSelectedMilkToday && !activeSickSummary.todayFeedDataAvailable && (
             <p className="mt-1 text-xs font-medium text-muted">No consumed feeds logged yet today.</p>
@@ -2263,7 +2263,7 @@ export default function DashboardPage() {
 
           <div className="milk-comparison mt-2 flex items-center justify-between gap-3">
             <p className="min-w-0 text-left text-sm text-muted">
-              <span className="text-base font-semibold tabular-nums text-warm-brown">{comparisonMilkSummary?.asOfNowMl ?? 0}ml</span>
+              <span className="text-base font-semibold tabular-nums text-warm-brown">{comparisonMilkSummary?.asOfNowMl ?? 0} ml</span>
               {comparisonDelta && (
                 <span
                   title="Today vs this reference: volume and percent difference"
@@ -2272,7 +2272,7 @@ export default function DashboardPage() {
                   {comparisonDelta.ml} · {comparisonDelta.pct}
                 </span>
               )}{" "}
-              as of {milkHistoryCutoffLabel} {comparisonMilkDateLabel}
+              <span className="whitespace-nowrap">as of {milkHistoryCutoffLabel} {comparisonMilkDateLabel}</span>
             </p>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -2301,7 +2301,7 @@ export default function DashboardPage() {
           <div className="milk-median mt-1 flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center">
               <p className="min-w-0 text-left text-sm text-muted">
-                <span className="text-base font-semibold tabular-nums text-warm-brown">{asOfMedianMl == null ? "--" : asOfMedianMl}ml</span>
+                <span className="text-base font-semibold tabular-nums text-warm-brown">{asOfMedianMl == null ? "--" : asOfMedianMl} ml</span>
                 {medianDelta && (
                   <span
                     title="Today vs this reference: volume and percent difference"
@@ -2310,7 +2310,7 @@ export default function DashboardPage() {
                     {medianDelta.ml} · {medianDelta.pct}
                   </span>
                 )}{" "}
-                7-day median · same time{medianDataDayCountLabel}
+                7-day median · <span className="whitespace-nowrap">same time{medianDataDayCountLabel}</span>
               </p>
               <button
                 type="button"
