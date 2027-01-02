@@ -21,7 +21,7 @@ export function NightPlanSummary({ plan }: { plan: NightPlan }) {
         <dd className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className={row.next.length || row.now !== "Gone" ? "font-semibold text-warm-brown" : undefined}>{row.now}</span>
-            {row.next.map((step) => <span key={step} className="contents"><span aria-hidden="true" className="opacity-50">›</span><span className="opacity-60">{step}</span></span>)}
+            {row.next.map((step) => <span key={step} className="contents"><span aria-hidden="true">›</span><span>{step}</span></span>)}
           </p>
           <p className="mt-0.5 text-[11px]">{row.note}</p>
         </dd>
